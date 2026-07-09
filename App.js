@@ -1,5 +1,5 @@
 import React, { useState, memo, useEffect } from 'react';
-import { View, ActivityIndicator } from 'react-native';
+import { View, ActivityIndicator,LogBox } from 'react-native';
 import { SafeAreaProvider, initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import FlashMessage from 'react-native-flash-message';
 import { useFonts } from 'expo-font';
@@ -8,6 +8,11 @@ import { NavigationContainer } from '@react-navigation/native';
 import { store } from './src/store/store';
 import { loadStoredAuth } from './src/hooks/authBootstrap';
 import MainAppStack from "./src/navigation/MainAppStack";
+
+
+LogBox.ignoreLogs([
+    'InteractionManager has been deprecated',
+]);
 
 const FlashHost = memo(function FlashHost() {
   const insets = useSafeAreaInsets();

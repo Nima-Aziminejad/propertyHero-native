@@ -11,4 +11,6 @@ export const AppColors = {
     medGray: "#939393",
     border: "#ccc",
     red: "#e13535",
+    yellow: "#f4d84b",
+    blue: "#4d63fa"
 }

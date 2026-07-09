@@ -51,7 +51,6 @@ const LoginScreen = () => {
     });
 
     const handleLogin = async (formData) => {
-        console.log(formData)
         try {
             setIsSubmitting(true);
 
@@ -59,7 +58,6 @@ const LoginScreen = () => {
                 email: formData.email.trim(),
                 password: formData.password,
             });
-            console.log(session)
             dispatch(setToken(session.token));
             dispatch(setUser(session.user));
 
@@ -68,7 +66,6 @@ const LoginScreen = () => {
                 type: 'success',
             });
         } catch (error) {
-            console.log(error)
             showMessage({
                 message: error.message || 'Login failed',
                 type: 'danger',

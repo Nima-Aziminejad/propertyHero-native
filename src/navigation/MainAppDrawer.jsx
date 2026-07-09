@@ -11,7 +11,7 @@ import AdminHome from '../screens/admin/AdminHome';
 import AdminService from '../screens/admin/AdminService';
 import AdminCRM from '../screens/admin/AdminCRM';
 
-import ProviderHome from '../screens/provider/ProviderHome';
+import ProviderStack from './ProviderStack';
 import ProviderJobs from '../screens/provider/ProviderJobs';
 
 import CustomerHome from '../screens/customer/CustomerHome';
@@ -61,7 +61,6 @@ export default function MainAppDrawer() {
             ? [
                 { label: 'Dashboard', icon: 'grid', routeName: 'ProviderHome' },
                 { label: 'Jobs', icon: 'briefcase', routeName: 'ProviderJobs' },
-                { label: 'Invoices', icon: 'file-text', routeName: 'ProviderInvoices' },
             ]
             : isCustomer
                 ? [
@@ -93,25 +92,70 @@ export default function MainAppDrawer() {
         >
             {isAdmin && (
                 <>
-                    <Drawer.Screen name="AdminHome" component={withRoundedScreen(AdminHome)} options={{ title: 'Dashboard' }} />
-                    <Drawer.Screen name="AdminService" component={withRoundedScreen(AdminService)} options={{ title: 'Service' }} />
-                    <Drawer.Screen name="AdminCRM" component={withRoundedScreen(AdminCRM)} options={{ title: 'CRM' }} />
+                    <Drawer.Screen
+                        name="AdminHome"
+                        component={withRoundedScreen(AdminHome)}
+                        options={{ title: 'Dashboard' }}
+                    />
+
+                    <Drawer.Screen
+                        name="AdminService"
+                        component={withRoundedScreen(AdminService)}
+                        options={{ title: 'Service' }}
+                    />
+
+                    <Drawer.Screen
+                        name="AdminCRM"
+                        component={withRoundedScreen(AdminCRM)}
+                        options={{ title: 'CRM' }}
+                    />
                 </>
             )}
 
             {isProvider && (
                 <>
-                    <Drawer.Screen name="ProviderHome" component={withRoundedScreen(ProviderHome)} options={{ title: 'Dashboard' }} />
-                    <Drawer.Screen name="ProviderJobs" component={withRoundedScreen(ProviderJobs)} options={{ title: 'Jobs' }} />
+                    <Drawer.Screen
+                        name="ProviderHome"
+                        component={withRoundedScreen(ProviderStack)}
+                        options={{
+                            title: 'Dashboard',
+                            headerShown: false,
+                        }}
+                    />
+
+                    <Drawer.Screen
+                        name="ProviderJobs"
+                        component={withRoundedScreen(ProviderJobs)}
+                        options={{ title: 'Jobs' }}
+                    />
                 </>
             )}
 
             {isCustomer && (
                 <>
-                    <Drawer.Screen name="CustomerHome" component={withRoundedScreen(CustomerHome)} options={{ title: 'Dashboard' }} />
-                    <Drawer.Screen name="CustomerPayment" component={withRoundedScreen(CustomerPayment)} options={{ title: 'Payment' }} />
-                    <Drawer.Screen name="CustomerHistory" component={withRoundedScreen(CustomerHistory)} options={{ title: 'History' }} />
-                    <Drawer.Screen name="CustomerCalender" component={withRoundedScreen(CustomerCalender)} options={{ title: 'Calendar' }} />
+                    <Drawer.Screen
+                        name="CustomerHome"
+                        component={withRoundedScreen(CustomerHome)}
+                        options={{ title: 'Dashboard' }}
+                    />
+
+                    <Drawer.Screen
+                        name="CustomerPayment"
+                        component={withRoundedScreen(CustomerPayment)}
+                        options={{ title: 'Payment' }}
+                    />
+
+                    <Drawer.Screen
+                        name="CustomerHistory"
+                        component={withRoundedScreen(CustomerHistory)}
+                        options={{ title: 'History' }}
+                    />
+
+                    <Drawer.Screen
+                        name="CustomerCalender"
+                        component={withRoundedScreen(CustomerCalender)}
+                        options={{ title: 'Calendar' }}
+                    />
                 </>
             )}
 
