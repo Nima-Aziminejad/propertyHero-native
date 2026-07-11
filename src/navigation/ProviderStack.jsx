@@ -1,5 +1,5 @@
 import React from 'react';
-import { TouchableOpacity } from 'react-native';
+import {StyleSheet, TouchableOpacity, View} from 'react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -9,6 +9,17 @@ import { AppColors } from '../styles/colors';
 import { s } from 'react-native-size-matters';
 
 const Stack = createNativeStackNavigator();
+const withRoundedScreen = (Component) => {
+    return function RoundedScreen(props) {
+        return (
+            <View style={styles.screenWrapper}>
+                <View style={styles.roundedContent}>
+                    <Component {...props} />
+                </View>
+            </View>
+        );
+    };
+};
 
 const ProviderStack = ({ navigation }) => {
     return (
@@ -16,17 +27,21 @@ const ProviderStack = ({ navigation }) => {
             screenOptions={{
                 headerTitleAlign: 'center',
                 headerTintColor: AppColors.second,
+
                 headerStyle: {
-                    backgroundColor: AppColors.white,
+                    backgroundColor: AppColors.lightGray,
                 },
+
+                headerShadowVisible: false,
+
                 contentStyle: {
-                    backgroundColor: AppColors.white,
+                    backgroundColor: AppColors.lightGray,
                 },
             }}
         >
             <Stack.Screen
                 name="ProviderDashboard"
-                component={ProviderHome}
+                component={withRoundedScreen(ProviderHome)}
                 options={{
                     title: 'Dashboard',
                     headerLeft: () => (
@@ -49,7 +64,7 @@ const ProviderStack = ({ navigation }) => {
 
             <Stack.Screen
                 name="BookingDetails"
-                component={BookingDetails}
+                component={withRoundedScreen(BookingDetails)}
                 options={{
                     title: 'Booking Details',
                     headerBackTitleVisible: false,
@@ -60,3 +75,16 @@ const ProviderStack = ({ navigation }) => {
 };
 
 export default ProviderStack;
+const styles = StyleSheet.create({
+    screenWrapper: {
+        flex: 1,
+        backgroundColor: AppColors.lightGray,
+    },
+    roundedContent: {
+        flex: 1,
+        backgroundColor: AppColors.white,
+        borderTopLeftRadius: 32,
+        borderTopRightRadius: 32,
+        overflow: 'hidden',
+    },
+});

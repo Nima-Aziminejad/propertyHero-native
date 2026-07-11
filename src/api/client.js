@@ -37,10 +37,35 @@ const normalizeLoginPayload = (payload) => {
     };
 };
 
+const getFileExtension = (uri) => {
+    const cleanUri = uri.split('?')[0];
+    const parts = cleanUri.split('.');
+    return parts.length > 1 ? parts.pop().toLowerCase() : 'jpg';
+};
+
+const getMimeType = (extension) => {
+    switch (extension) {
+        case 'png':
+            return 'image/png';
+        case 'webp':
+            return 'image/webp';
+        case 'heic':
+            return 'image/heic';
+        case 'heif':
+            return 'image/heif';
+        case 'jpg':
+        case 'jpeg':
+        default:
+            return 'image/jpeg';
+    }
+};
+
 const request = async (path, options = {}) => {
+    const isFormData = options.body instanceof FormData;
+
     const headers = {
         Accept: 'application/json',
-        'Content-Type': 'application/json',
+        ...(isFormData ? {} : {'Content-Type': 'application/json'}),
         ...(options.headers || {}),
     };
 
@@ -54,7 +79,6 @@ const request = async (path, options = {}) => {
     });
 
     let data = null;
-
     const text = await response.text();
 
     if (text) {
@@ -73,6 +97,8 @@ const request = async (path, options = {}) => {
             data?.error ||
             data?.errors?.email?.[0] ||
             data?.errors?.password?.[0] ||
+            data?.errors?.image?.[0] ||
+            data?.errors?.media?.[0] ||
             `Request failed with status ${response.status}`;
 
         const error = new Error(message);
@@ -86,12 +112,13 @@ const request = async (path, options = {}) => {
 };
 
 export const api = {
-    login: async ({ email, password }) => {
-        const data = await request('/login', {
+    login: async ({email, password,device_name}) => {
+        const data = await request('/auth/login', {
             method: 'POST',
             body: JSON.stringify({
                 email,
                 password,
+                device_name
             }),
         });
 
@@ -121,6 +148,32 @@ export const api = {
     logout: () => {
         return request('/logout', {
             method: 'POST',
+        });
+    },
+
+    uploadJobMedia: async (jobId, image) => {
+        if (!jobId) {
+            throw new Error('Job ID is required.');
+        }
+
+        if (!image?.uri) {
+            throw new Error('Image file is required.');
+        }
+
+        const extension = getFileExtension(image.uri);
+        const mimeType = image.mimeType || getMimeType(extension);
+
+        const formData = new FormData();
+
+        formData.append('image', {
+            uri: image.uri,
+            name: `job-${jobId}-${Date.now()}.${extension}`,
+            type: mimeType,
+        });
+
+        return request(`/provider/jobs/${jobId}/media`, {
+            method: 'POST',
+            body: formData,
         });
     },
 };

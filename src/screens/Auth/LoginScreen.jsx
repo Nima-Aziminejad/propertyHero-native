@@ -4,7 +4,7 @@ import {
     StyleSheet,
     View,
     KeyboardAvoidingView,
-    ScrollView,
+    ScrollView, Platform,
 } from 'react-native';
 import { s, vs } from 'react-native-size-matters';
 import { useDispatch } from 'react-redux';
@@ -57,6 +57,7 @@ const LoginScreen = () => {
             const session = await api.login({
                 email: formData.email.trim(),
                 password: formData.password,
+                device_name: `Property Hero ${Platform.OS}`,
             });
             dispatch(setToken(session.token));
             dispatch(setUser(session.user));

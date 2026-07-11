@@ -12,6 +12,7 @@ import AdminService from '../screens/admin/AdminService';
 import AdminCRM from '../screens/admin/AdminCRM';
 
 import ProviderStack from './ProviderStack';
+import ProviderProfile from "../screens/provider/ProviderProfile";
 import ProviderJobs from '../screens/provider/ProviderJobs';
 
 import CustomerHome from '../screens/customer/CustomerHome';
@@ -60,6 +61,7 @@ export default function MainAppDrawer() {
         : isProvider
             ? [
                 { label: 'Dashboard', icon: 'grid', routeName: 'ProviderHome' },
+                { label: 'Profile', icon: 'user', routeName: 'ProviderProfile' },
                 { label: 'Jobs', icon: 'briefcase', routeName: 'ProviderJobs' },
             ]
             : isCustomer
@@ -122,7 +124,11 @@ export default function MainAppDrawer() {
                             headerShown: false,
                         }}
                     />
-
+                    <Drawer.Screen
+                        name="ProviderProfile"
+                        component={withRoundedScreen(ProviderProfile)}
+                        options={{ title: 'Profile' }}
+                    />
                     <Drawer.Screen
                         name="ProviderJobs"
                         component={withRoundedScreen(ProviderJobs)}

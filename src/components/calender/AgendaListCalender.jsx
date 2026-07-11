@@ -16,8 +16,7 @@ import {
     CalendarProvider,
 } from "react-native-calendars";
 import {s} from "react-native-size-matters";
-import {useNavigation} from "@react-navigation/native";
-
+import {useNavigation, useFocusEffect} from "@react-navigation/native";
 import {AppColors} from "../../styles/colors";
 import AppText from "../texts/AppText";
 import {formatPrettyDate} from "../../utils/dateUtils";
@@ -198,7 +197,19 @@ const AgendaListCalender = ({
                             }) => {
     const navigation = useNavigation();
     const [selectedDate, setSelectedDate] = useState(todayLocal());
+    useFocusEffect(
+        useCallback(() => {
+            const today = todayLocal();
 
+            setSelectedDate(today);
+
+            const [year, month] = today.split('-').map(Number);
+
+            if (typeof onNeedMonth === "function") {
+                onNeedMonth(year, month);
+            }
+        }, [onNeedMonth])
+    );
     const markedDates = useMemo(() => {
         return buildMarkedDates(jobs, selectedDate);
     }, [jobs, selectedDate]);
