@@ -1,231 +1,629 @@
-import React, {useState} from 'react';
+import React, {
+    useState,
+    useCallback,
+    useEffect,
+} from 'react';
+
 import {
     View,
     StyleSheet,
     ScrollView,
     TouchableOpacity,
     Alert,
-    Linking
+    Linking,
+    ActivityIndicator,
+    Image,
 } from 'react-native';
-import {Ionicons, Feather} from '@expo/vector-icons';
+
+import {
+    Ionicons,
+    Feather,
+} from '@expo/vector-icons';
+
 import * as ImagePicker from 'expo-image-picker';
 import {s} from 'react-native-size-matters';
-import {api} from '../../api/client';
 
+import {api} from '../../api/client';
 import {AppActionSheet} from '../../components/modals';
 import AppText from '../../components/texts/AppText';
+import AppButton from '../../components/buttons/AppButton';
 import {AppColors} from '../../styles/colors';
-import { sharedPaddingHorizontal, sharedPaddingTop} from "../../styles/sharedStyles";
 
-const dummyBooking = {
-    bookingId: '2985',
-    customerName: 'Micheal Husband',
-    phone: '042-829-4442',
-    location: '9/75-77 faunce street, west gosford, central coast, nsw, 2250',
-    zipcode: '2250',
-    arrivalTime: 'Wed, 07/08/2026 09:00',
-    assignedTo: 'Nima Azimi',
-    industry: 'Cleaning Service',
-    service: 'Hourly service',
-    frequency: 'Fortnightly',
-    length: '2 Hrs',
-    onTheWay: 'Wed, 07/08/2026\n09:00',
-    clockedIn: 'Wed, 07/08/2026\n09:00',
-    travelDistance: '0 mi',
-    travelTime: '0 Min',
-    timeReported: '2 Hrs 0 Min',
+import {
+    sharedPaddingHorizontal,
+    sharedPaddingTop,
+} from '../../styles/sharedStyles';
+
+const displayValue = (value) => {
+    if (
+        value === null ||
+        value === undefined ||
+        value === ''
+    ) {
+        return '—';
+    }
+
+    if (
+        typeof value === 'string' ||
+        typeof value === 'number'
+    ) {
+        return String(value);
+    }
+
+    return '—';
 };
 
 const BookingDetails = ({route}) => {
     const jobId = route.params?.jobId;
-    const booking = dummyBooking;
-    const [showMediaModal, setShowMediaModal] = useState(false);
+
+    const [booking, setBooking] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState(null);
+
+    const [
+        showMediaModal,
+        setShowMediaModal,
+    ] = useState(false);
 
     const [media, setMedia] = useState([]);
+
+    const fetchBooking = useCallback(
+        async (signal = undefined) => {
+            if (!jobId) {
+                setError('Job ID was not provided.');
+                setLoading(false);
+                return;
+            }
+
+            setLoading(true);
+            setError(null);
+
+            try {
+                const result = await api.providerJob({
+                    jobId,
+                    signal,
+                });
+
+                setBooking(result);
+            } catch (requestError) {
+                if (
+                    requestError.code ===
+                    'REQUEST_ABORTED'
+                ) {
+                    return;
+                }
+
+                console.error(
+                    'Failed to fetch provider job:',
+                    requestError.data ||
+                    requestError.message
+                );
+
+                if (requestError.status === 401) {
+                    setError(
+                        'Your session has expired. Please log in again.'
+                    );
+                } else if (
+                    requestError.status === 403
+                ) {
+                    setError(
+                        'You are not assigned to this job.'
+                    );
+                } else if (
+                    requestError.status === 404
+                ) {
+                    setError(
+                        'This job could not be found.'
+                    );
+                } else {
+                    setError(
+                        requestError.message ||
+                        'Unable to load the job.'
+                    );
+                }
+            } finally {
+                setLoading(false);
+            }
+        },
+        [jobId]
+    );
+
+    useEffect(() => {
+        const controller = new AbortController();
+
+        fetchBooking(controller.signal);
+
+        return () => {
+            controller.abort();
+        };
+    }, [fetchBooking]);
 
     const pickFromGallery = async () => {
         setShowMediaModal(false);
 
-        const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        const permission =
+            await ImagePicker
+                .requestMediaLibraryPermissionsAsync();
 
         if (!permission.granted) {
+            Alert.alert(
+                'Permission required',
+                'Please allow access to your photo library.'
+            );
+
             return;
         }
 
-        const result = await ImagePicker.launchImageLibraryAsync({
-            mediaTypes: ['images'],
-            quality: 0.7,
-        });
+        const result =
+            await ImagePicker.launchImageLibraryAsync({
+                mediaTypes: ['images'],
+                quality: 0.7,
+            });
 
         if (!result.canceled) {
             const image = result.assets[0];
-            setMedia(prev => [...prev, image]);
-            await api.uploadJobMedia(jobId || booking.bookingId, image);
+
+            setMedia((previous) => [
+                ...previous,
+                image,
+            ]);
+
+            if (api.uploadJobMedia) {
+                await api.uploadJobMedia(
+                    jobId,
+                    image
+                );
+            }
         }
     };
 
     const takePhoto = async () => {
         setShowMediaModal(false);
 
-        const permission = await ImagePicker.requestCameraPermissionsAsync();
+        const permission =
+            await ImagePicker
+                .requestCameraPermissionsAsync();
 
         if (!permission.granted) {
+            Alert.alert(
+                'Permission required',
+                'Please allow access to your camera.'
+            );
+
             return;
         }
 
-        const result = await ImagePicker.launchCameraAsync({
-            mediaTypes: ['images'],
-            quality: 0.7,
-        });
+        const result =
+            await ImagePicker.launchCameraAsync({
+                mediaTypes: ['images'],
+                quality: 0.7,
+            });
 
         if (!result.canceled) {
             const image = result.assets[0];
-            setMedia(prev => [...prev, image]);
-            await api.uploadJobMedia(jobId || booking.bookingId, image);
+
+            setMedia((previous) => [
+                ...previous,
+                image,
+            ]);
+
+            if (api.uploadJobMedia) {
+                await api.uploadJobMedia(
+                    jobId,
+                    image
+                );
+            }
         }
     };
 
-    const handleJobMedia = () => {
-        setShowMediaModal(true);
-    };
     const handleCallCustomer = async () => {
-        const phoneNumber = booking.phone.replace(/[^0-9+]/g, '');
+        const phone = booking?.customer?.phone;
 
-        const supported = await Linking.canOpenURL(`tel:${phoneNumber}`);
+        if (!phone) {
+            Alert.alert(
+                'Phone unavailable',
+                'The customer does not have a phone number.'
+            );
 
-        if (!supported) {
-            Alert.alert('Error', 'Phone calls are not supported on this device.');
             return;
         }
 
-        Linking.openURL(`tel:${phoneNumber}`);
+        const phoneNumber = phone.replace(
+            /[^0-9+]/g,
+            ''
+        );
+
+        const url = `tel:${phoneNumber}`;
+
+        const supported =
+            await Linking.canOpenURL(url);
+
+        if (!supported) {
+            Alert.alert(
+                'Error',
+                'Phone calls are not supported on this device.'
+            );
+
+            return;
+        }
+
+        await Linking.openURL(url);
     };
+
     const handleGetDirections = async () => {
-        const destination = encodeURIComponent(booking.location);
-        const url = `https://www.google.com/maps/dir/?api=1&destination=${destination}&travelmode=driving`;
+        const address =
+            booking?.location?.address;
 
-        const supported = await Linking.canOpenURL(url);
+        if (!address) {
+            Alert.alert(
+                'Address unavailable',
+                'This job does not have an address.'
+            );
 
-        if (!supported) {
-            Alert.alert('Error', 'Unable to open Google Maps.');
             return;
         }
 
-        Linking.openURL(url);
+        const destination =
+            encodeURIComponent(address);
+
+        const url =
+            `https://www.google.com/maps/dir/?api=1` +
+            `&destination=${destination}` +
+            '&travelmode=driving';
+
+        const supported =
+            await Linking.canOpenURL(url);
+
+        if (!supported) {
+            Alert.alert(
+                'Error',
+                'Unable to open Google Maps.'
+            );
+
+            return;
+        }
+
+        await Linking.openURL(url);
     };
+
+    if (loading) {
+        return (
+            <View style={styles.loadingContainer}>
+                <ActivityIndicator size="large" />
+
+                <AppText style={styles.loadingText}>
+                    Loading job details...
+                </AppText>
+            </View>
+        );
+    }
+
+    if (error) {
+        return (
+            <View style={styles.errorContainer}>
+                <AppText style={styles.errorText}>
+                    {error}
+                </AppText>
+
+                <AppButton
+                    title="Try Again"
+                    onPress={() => fetchBooking()}
+                    style={styles.retryButton}
+                />
+            </View>
+        );
+    }
+
+    if (!booking) {
+        return (
+            <View style={styles.errorContainer}>
+                <AppText style={styles.errorText}>
+                    Job data is unavailable.
+                </AppText>
+            </View>
+        );
+    }
 
     return (
         <View style={styles.container}>
             <ScrollView
                 showsVerticalScrollIndicator={false}
-                contentContainerStyle={styles.scrollContent}
+                contentContainerStyle={
+                    styles.scrollContent
+                }
             >
                 <View style={styles.topArea}>
                     <View style={styles.bookingBadge}>
-                        <AppText variant="medium" style={styles.badgeText}>
-                            Booking id :
+                        <AppText
+                            variant="medium"
+                            style={styles.badgeText}
+                        >
+                            Booking ID:
                         </AppText>
-                        <AppText variant="bold" style={styles.badgeNumber}>
-                            {jobId || booking.bookingId}
+
+                        <AppText
+                            variant="bold"
+                            style={styles.badgeNumber}
+                        >
+                            {booking.booking_id ||
+                                booking.job_id ||
+                                booking.id ||
+                                jobId}
                         </AppText>
                     </View>
-
                 </View>
 
-                <View style={styles.profileImageWrapper}>
-                    <Ionicons name="person" size={s(45)} color="#3f5663" />
+                <View
+                    style={
+                        styles.profileImageWrapper
+                    }
+                >
+                    {booking.customer?.photo ? (
+                        <Image
+                            source={{
+                                uri: booking.customer.photo,
+                            }}
+                            style={styles.profileImage}
+                            resizeMode="cover"
+                        />
+                    ) : (
+                        <Ionicons
+                            name="person"
+                            size={s(45)}
+                            color="#3f5663"
+                        />
+                    )}
                 </View>
 
                 <View style={styles.card}>
                     <View style={styles.profileBlock}>
-                        <AppText variant="bold" style={styles.customerName}>
-                            {booking.customerName}
+                        <AppText
+                            variant="bold"
+                            style={styles.customerName}
+                        >
+                            {displayValue(
+                                booking.customer?.name
+                            )}
                         </AppText>
 
-                        <TouchableOpacity
-                            style={styles.phoneRow}
-                            onPress={handleCallCustomer}
-                            activeOpacity={0.7}
-                        >
-                            <Feather
-                                name="phone"
-                                size={s(18)}
-                                color={AppColors.medGray}
-                            />
-
-                            <AppText
-                                variant="medium"
-                                style={styles.phoneText}
+                        {booking.customer?.phone ? (
+                            <TouchableOpacity
+                                style={styles.phoneRow}
+                                onPress={
+                                    handleCallCustomer
+                                }
+                                activeOpacity={0.7}
                             >
-                                {booking.phone}
-                            </AppText>
-                        </TouchableOpacity>
+                                <Feather
+                                    name="phone"
+                                    size={s(18)}
+                                    color={
+                                        AppColors.medGray
+                                    }
+                                />
+
+                                <AppText
+                                    variant="medium"
+                                    style={
+                                        styles.phoneText
+                                    }
+                                >
+                                    {
+                                        booking.customer
+                                            .phone
+                                    }
+                                </AppText>
+                            </TouchableOpacity>
+                        ) : null}
                     </View>
 
-                    <SectionTitle title="Account detail & summary" />
+                    <SectionTitle
+                        title="Account detail & summary"
+                    />
 
-                    <InfoRow label="Name" value={booking.customerName} />
+                    <InfoRow
+                        label="Name"
+                        value={
+                            booking.customer?.name
+                        }
+                    />
+
                     <InfoRow
                         label="Location"
-                        value={booking.location}
+                        value={
+                            booking.location?.address
+                        }
                         extra={
                             <TouchableOpacity
-                                style={styles.directionButton}
-                                onPress={handleGetDirections}
+                                style={
+                                    styles.directionButton
+                                }
+                                onPress={
+                                    handleGetDirections
+                                }
                                 activeOpacity={0.8}
                             >
-                                <AppText variant="bold" style={styles.directionText}>
+                                <AppText
+                                    variant="bold"
+                                    style={
+                                        styles.directionText
+                                    }
+                                >
                                     Get Directions
                                 </AppText>
                             </TouchableOpacity>
                         }
                     />
-                    <InfoRow label="Zipcode" value={booking.zipcode} />
-                    <InfoRow label="Phone no." value={booking.phone} />
+
+                    <InfoRow
+                        label="Zipcode"
+                        value={
+                            booking.location?.postcode
+                        }
+                    />
+
+                    <InfoRow
+                        label="Phone no."
+                        value={
+                            booking.customer?.phone
+                        }
+                    />
+
+                    <InfoRow
+                        label="Email"
+                        value={
+                            booking.customer?.email
+                        }
+                    />
 
                     <Divider />
 
-                    <SectionTitle title="Schedule details" showInfo />
-                    <InfoRow label="Arrival time" value={booking.arrivalTime} />
+                    <SectionTitle
+                        title="Schedule details"
+                        showInfo
+                    />
+
+                    <InfoRow
+                        label="Arrival time"
+                        value={
+                            booking.schedule
+                                ?.formatted_datetime
+                        }
+                    />
+
+                    <InfoRow
+                        label="Timezone"
+                        value={
+                            booking.schedule?.timezone
+                        }
+                    />
+
                     <InfoRow
                         label="Assigned to"
-                        value={booking.assignedTo}
+                        value={
+                            booking.assigned_to?.name
+                        }
                         avatar
                     />
 
                     <Divider />
 
-                    <SectionTitle title="Type of service" />
-                    <InfoRow label="Industry" value={booking.industry} />
-                    <InfoRow label="Service" value={booking.service} />
-                    <InfoRow label="Frequency" value={booking.frequency} />
-                    <InfoRow label="Length" value={booking.length} />
+                    <SectionTitle
+                        title="Type of service"
+                    />
+
+                    <InfoRow
+                        label="Industry"
+                        value="Cleaning Service"
+                    />
+
+                    <InfoRow
+                        label="Service"
+                        value={
+                            booking.service?.name
+                        }
+                    />
+
+                    <InfoRow
+                        label="Frequency"
+                        value={
+                            booking.service?.frequency
+                        }
+                    />
+
+                    <InfoRow
+                        label="Length"
+                        value={
+                            booking.service?.length
+                        }
+                    />
+
+                    <InfoRow
+                        label="Session"
+                        value={
+                            booking.session_number &&
+                            booking.number_of_session
+                                ? `${booking.session_number} of ${booking.number_of_session}`
+                                : null
+                        }
+                    />
 
                     <Divider />
 
                     <SectionTitle title="Clock in log" />
-                    <InfoRow label="On the way" value={booking.onTheWay} />
-                    <InfoRow label="Clocked in" value={booking.clockedIn} />
-                    <InfoRow label="Travel distance" value={booking.travelDistance} />
-                    <InfoRow label="Travel time" value={booking.travelTime} />
-                    <InfoRow label="Time reported" value={booking.timeReported} />
+
+                    <InfoRow
+                        label="On the way"
+                        value={
+                            booking.clock?.traveling
+                                ? 'Yes'
+                                : 'Not reported'
+                        }
+                    />
+
+                    <InfoRow
+                        label="Clocked in"
+                        value={
+                            booking.clock?.started_at
+                                ?.formatted_datetime
+                        }
+                    />
+
+                    <InfoRow
+                        label="Completed"
+                        value={
+                            booking.clock?.completed_at
+                                ?.formatted_datetime
+                        }
+                    />
+
+                    <InfoRow
+                        label="Status"
+                        value={booking.status}
+                    />
+
+                    {booking.notes ? (
+                        <>
+                            <Divider />
+
+                            <SectionTitle title="Notes" />
+
+                            <InfoRow
+                                label="Notes"
+                                value={booking.notes}
+                            />
+                        </>
+                    ) : null}
                 </View>
             </ScrollView>
 
             <TouchableOpacity
                 style={styles.mediaButton}
-                onPress={handleJobMedia}
+                onPress={() =>
+                    setShowMediaModal(true)
+                }
                 activeOpacity={0.8}
             >
-                <Feather name="camera" size={s(24)} color="#A7ADB3" />
-                <AppText variant="bold" style={styles.mediaText}>
+                <Feather
+                    name="camera"
+                    size={s(24)}
+                    color="#A7ADB3"
+                />
+
+                <AppText
+                    variant="bold"
+                    style={styles.mediaText}
+                >
                     Job Media
                 </AppText>
             </TouchableOpacity>
+
             <AppActionSheet
                 visible={showMediaModal}
                 title="Job Media"
-                onClose={() => setShowMediaModal(false)}
+                onClose={() =>
+                    setShowMediaModal(false)
+                }
                 actions={[
                     {
                         title: 'Take Photo',
@@ -233,18 +631,23 @@ const BookingDetails = ({route}) => {
                             <Feather
                                 name="camera"
                                 size={22}
-                                color={AppColors.primary}
+                                color={
+                                    AppColors.primary
+                                }
                             />
                         ),
                         onPress: takePhoto,
                     },
                     {
-                        title: 'Choose from Gallery',
+                        title:
+                            'Choose from Gallery',
                         icon: (
                             <Feather
                                 name="image"
                                 size={22}
-                                color={AppColors.primary}
+                                color={
+                                    AppColors.primary
+                                }
                             />
                         ),
                         onPress: pickFromGallery,
@@ -255,41 +658,65 @@ const BookingDetails = ({route}) => {
     );
 };
 
-const SectionTitle = ({title, showInfo}) => (
+const SectionTitle = ({
+                          title,
+                          showInfo,
+                      }) => (
     <View style={styles.sectionTitleRow}>
-        <AppText variant="bold" style={styles.sectionTitle}>
+        <AppText
+            variant="bold"
+            style={styles.sectionTitle}
+        >
             {title}
         </AppText>
 
-        {showInfo && (
+        {showInfo ? (
             <Ionicons
                 name="information-circle-outline"
                 size={s(20)}
                 color="#E28468"
-                style={{marginLeft: s(8)}}
+                style={{
+                    marginLeft: s(8),
+                }}
             />
-        )}
+        ) : null}
     </View>
 );
 
-const Divider = () => <View style={styles.divider} />;
+const Divider = () => (
+    <View style={styles.divider} />
+);
 
-const InfoRow = ({label, value, extra, avatar}) => (
+const InfoRow = ({
+                     label,
+                     value,
+                     extra,
+                     avatar,
+                 }) => (
     <View style={styles.infoRow}>
-        <AppText variant="bold" style={styles.infoLabel}>
+        <AppText
+            variant="bold"
+            style={styles.infoLabel}
+        >
             {label}
         </AppText>
 
         <View style={styles.infoValueWrapper}>
             {avatar ? (
                 <View style={styles.assignedRow}>
-                    <AppText variant="bold" style={styles.infoValue}>
-                        {value}
+                    <AppText
+                        variant="bold"
+                        style={styles.infoValue}
+                    >
+                        {displayValue(value)}
                     </AppText>
                 </View>
             ) : (
-                <AppText variant="medium" style={styles.infoValue}>
-                    {value}
+                <AppText
+                    variant="medium"
+                    style={styles.infoValue}
+                >
+                    {displayValue(value)}
                 </AppText>
             )}
 
@@ -336,18 +763,7 @@ const styles = StyleSheet.create({
     badgeNumber: {
         fontSize: s(13),
         color: AppColors.primary,
-    },
-
-    viewJobButton: {
-        backgroundColor: AppColors.primary,
-        borderRadius: s(6),
-        paddingHorizontal: s(18),
-        paddingVertical: s(12),
-    },
-
-    viewJobText: {
-        color: AppColors.white,
-        fontSize: s(14),
+        marginLeft: s(3),
     },
 
     profileImageWrapper: {
@@ -362,6 +778,13 @@ const styles = StyleSheet.create({
         alignSelf: 'center',
         marginTop: -s(58),
         zIndex: 2,
+        overflow: 'hidden',
+    },
+
+    profileImage: {
+        width: '100%',
+        height: '100%',
+        borderRadius: s(40),
     },
 
     card: {
@@ -371,7 +794,7 @@ const styles = StyleSheet.create({
         marginTop: -s(40),
         paddingHorizontal: sharedPaddingHorizontal,
         paddingTop: s(42),
-        paddingBottom: s(1),
+        paddingBottom: s(20),
         minHeight: s(700),
     },
 
@@ -455,15 +878,6 @@ const styles = StyleSheet.create({
         gap: s(14),
     },
 
-    smallAvatar: {
-        width: s(46),
-        height: s(46),
-        borderRadius: s(23),
-        backgroundColor: '#EAF0F5',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-
     mediaButton: {
         position: 'absolute',
         left: 0,
@@ -479,8 +893,38 @@ const styles = StyleSheet.create({
     },
 
     mediaText: {
-        marginTop: s(0),
         fontSize: s(13),
         color: '#A7ADB3',
+    },
+
+    loadingContainer: {
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: AppColors.lightGray,
+    },
+
+    loadingText: {
+        marginTop: s(12),
+        color: AppColors.medGray,
+    },
+
+    errorContainer: {
+        flex: 1,
+        paddingHorizontal: sharedPaddingHorizontal,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: AppColors.lightGray,
+        rowGap: s(14),
+    },
+
+    errorText: {
+        textAlign: 'center',
+        color: AppColors.second,
+    },
+
+    retryButton: {
+        borderRadius: s(6),
+        backgroundColor: AppColors.primary,
     },
 });

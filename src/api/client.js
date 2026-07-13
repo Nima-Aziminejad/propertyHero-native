@@ -45,7 +45,9 @@ const getFirstValidationMessage = (errors) => {
 };
 
 const request = async (path, options = {}) => {
-    const isFormData = options.body instanceof FormData;
+    const isFormData =
+        typeof FormData !== 'undefined' &&
+        options.body instanceof FormData;
 
     const headers = {
         Accept: 'application/json',
@@ -64,11 +66,23 @@ const request = async (path, options = {}) => {
     let response;
 
     try {
-        response = await fetch(`${API_BASE_URL}${path}`, {
-            ...options,
-            headers,
-        });
+        response = await fetch(
+            `${API_BASE_URL}${path}`,
+            {
+                ...options,
+                headers,
+            }
+        );
     } catch (cause) {
+        if (cause?.name === 'AbortError') {
+            const error = new Error('Request was cancelled.');
+
+            error.code = 'REQUEST_ABORTED';
+            error.cause = cause;
+
+            throw error;
+        }
+
         const error = new Error(
             'Unable to connect to the server. Check your API URL and network connection.'
         );
@@ -99,18 +113,19 @@ const request = async (path, options = {}) => {
         );
 
         const error = new Error(
-            data?.message ||
             validationMessage ||
+            data?.message ||
             data?.error ||
             `Request failed with status ${response.status}`
         );
 
         error.status = response.status;
+
         error.code =
             data?.code ||
             (response.status === 422
                 ? 'VALIDATION_ERROR'
-                : null);
+                : 'REQUEST_ERROR');
 
         error.errors = data?.errors || null;
         error.data = data;
@@ -123,7 +138,10 @@ const request = async (path, options = {}) => {
 
 const normalizeLoginResponse = (data) => {
     return {
-        token: normalizeToken(data?.access_token),
+        token: normalizeToken(
+            data?.access_token ||
+            data?.token
+        ),
         tokenType: data?.token_type || 'Bearer',
         expiresAt: data?.expires_at || null,
         abilities: Array.isArray(data?.abilities)
@@ -135,7 +153,7 @@ const normalizeLoginResponse = (data) => {
 };
 
 export const api = {
-    login: async ({email, password, deviceName}) => {
+    login: async ({email, password, deviceName,}) => {
         const data = await request('/auth/login', {
             method: 'POST',
             body: JSON.stringify({
@@ -177,15 +195,74 @@ export const api = {
         };
     },
 
-    logout: () => {
-        return request('/auth/logout', {
-            method: 'POST',
+    providerJobs: async ({year, month, signal = undefined,}) => {
+        if (!Number.isInteger(Number(year))) {
+            throw new Error('A valid year is required.');
+        }
+
+        if (
+            !Number.isInteger(Number(month)) ||
+            Number(month) < 1 ||
+            Number(month) > 12
+        ) {
+            throw new Error(
+                'A valid month between 1 and 12 is required.'
+            );
+        }
+
+        const query = new URLSearchParams({
+            year: String(year),
+            month: String(month),
         });
+
+        const data = await request(
+            `/provider/jobs?${query.toString()}`,
+            {
+                method: 'GET',
+                signal,
+            }
+        );
+        const payload = data?.data ?? data;
+
+        return {
+            jobs: Array.isArray(payload?.jobs)
+                ? payload.jobs
+                : [],
+            provider: payload?.provider ?? null,
+            period: payload?.period ?? null,
+        };
+    },
+    providerJob: async ({jobId, signal = undefined,}) => {
+        if (!jobId) {
+            throw new Error('A job ID is required.');
+        }
+        const data = await request(
+            `/provider/jobs/${encodeURIComponent(jobId)}`,
+            {
+                method: 'GET',
+                signal,
+            }
+        );
+        return data?.data ?? data;
     },
 
-    logoutAll: () => {
-        return request('/auth/logout-all', {
-            method: 'POST',
-        });
+    logout: async () => {
+        try {
+            return await request('/auth/logout', {
+                method: 'POST',
+            });
+        } finally {
+            setApiToken(null);
+        }
+    },
+
+    logoutAll: async () => {
+        try {
+            return await request('/auth/logout-all', {
+                method: 'POST',
+            });
+        } finally {
+            setApiToken(null);
+        }
     },
 };

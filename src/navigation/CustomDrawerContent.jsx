@@ -145,33 +145,6 @@ export default function CustomDrawerContent(props) {
                         >
                             {fullName || 'User'}
                         </AppText>
-
-                        <View style={styles.infoRow}>
-                            <Feather
-                                name="phone"
-                                size={s(20)}
-                                color={AppColors.medGray}
-                            />
-
-                            <AppText style={styles.infoText}>
-                                {user?.phone || 'N/A'}
-                            </AppText>
-                        </View>
-
-                        <View style={styles.infoRow}>
-                            <Feather
-                                name="mail"
-                                size={s(20)}
-                                color={AppColors.medGray}
-                            />
-
-                            <AppText
-                                style={styles.infoText}
-                                numberOfLines={1}
-                            >
-                                {user?.email || 'N/A'}
-                            </AppText>
-                        </View>
                     </View>
 
                     <View style={styles.line} />

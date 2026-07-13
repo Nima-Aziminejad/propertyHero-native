@@ -8,8 +8,7 @@ import { hasAnyRole, ROLE_GROUPS } from '../utils/roles';
 import CustomDrawerContent from './CustomDrawerContent';
 
 import AdminHome from '../screens/admin/AdminHome';
-import AdminService from '../screens/admin/AdminService';
-import AdminCRM from '../screens/admin/AdminCRM';
+import AdminProfile from "../screens/admin/AdminProfile";
 
 import ProviderStack from './ProviderStack';
 import ProviderProfile from "../screens/provider/ProviderProfile";
@@ -55,8 +54,7 @@ export default function MainAppDrawer() {
     const menuItems = isAdmin
         ? [
             { label: 'Dashboard', icon: 'grid', routeName: 'AdminHome' },
-            { label: 'Service', icon: 'briefcase', routeName: 'AdminService' },
-            { label: 'CRM', icon: 'users', routeName: 'AdminCRM' },
+            { label: 'Profile', icon: 'user', routeName: 'AdminProfile' }
         ]
         : isProvider
             ? [
@@ -101,15 +99,9 @@ export default function MainAppDrawer() {
                     />
 
                     <Drawer.Screen
-                        name="AdminService"
-                        component={withRoundedScreen(AdminService)}
-                        options={{ title: 'Service' }}
-                    />
-
-                    <Drawer.Screen
-                        name="AdminCRM"
-                        component={withRoundedScreen(AdminCRM)}
-                        options={{ title: 'CRM' }}
+                        name="AdminProfile"
+                        component={withRoundedScreen(AdminProfile)}
+                        options={{ title: 'Profile' }}
                     />
                 </>
             )}
