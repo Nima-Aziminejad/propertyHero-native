@@ -22,7 +22,7 @@ import { sharedPaddingHorizontal } from '../../styles/sharedStyles';
 import { AppColors } from '../../styles/colors';
 import { IMAGES } from '../../constants/image-paths';
 import { IS_IOS } from '../../constants/constants';
-import { setToken, setUser } from '../../store/reducers/authSlice';
+import {setSession,} from '../../store/reducers/authSlice';
 import { api } from '../../api/client';
 
 const loginSchema = yup.object({
@@ -57,18 +57,53 @@ const LoginScreen = () => {
             const session = await api.login({
                 email: formData.email.trim(),
                 password: formData.password,
-                device_name: `Property Hero ${Platform.OS}`,
+                deviceName: `Property Hero ${Platform.OS}`,
             });
-            dispatch(setToken(session.token));
-            dispatch(setUser(session.user));
+
+            dispatch(setSession(session));
 
             showMessage({
-                message: 'Login successful',
+                message:
+                    session.message || 'Login successful.',
                 type: 'success',
             });
         } catch (error) {
+            let message =
+                error.message ||
+                'Unable to log in. Please try again.';
+
+            switch (error.code) {
+                case 'EMAIL_NOT_VERIFIED':
+                    message =
+                        'Please verify your email address before logging in.';
+                    break;
+
+                case 'ACCOUNT_INACTIVE':
+                    message =
+                        'Your account is not active. Please contact support.';
+                    break;
+
+                case 'MOBILE_ACCESS_NOT_ALLOWED':
+                    message =
+                        'Your account is not permitted to use the mobile application.';
+                    break;
+
+                case 'MOBILE_PROFILE_NOT_CONFIGURED':
+                    message =
+                        'Mobile access has not been configured for your account.';
+                    break;
+
+                case 'NETWORK_ERROR':
+                    message =
+                        'Unable to connect to the server. Check your internet connection and API address.';
+                    break;
+
+                default:
+                    break;
+            }
+
             showMessage({
-                message: error.message || 'Login failed',
+                message,
                 type: 'danger',
             });
         } finally {

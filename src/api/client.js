@@ -1,63 +1,47 @@
-const API_BASE_URL =
-    process.env.EXPO_PUBLIC_API_BASE_URL || 'http://10.0.2.2:8000/api';
+const API_BASE_URL = (
+    process.env.EXPO_PUBLIC_API_BASE_URL ||
+    'http://10.0.2.2:8080/api/v1'
+).replace(/\/$/, '');
 
 let authToken = null;
 
 const normalizeToken = (token) => {
-    if (!token) return null;
+    if (!token) {
+        return null;
+    }
 
     if (typeof token === 'string') {
         return token;
     }
 
-    return token.access_token || token.token || token.plainTextToken || null;
+    return (
+        token.access_token ||
+        token.token ||
+        token.plainTextToken ||
+        null
+    );
 };
 
 export const setApiToken = (token) => {
     authToken = normalizeToken(token);
 };
 
-const normalizeUser = (payload) => {
-    return payload?.user || payload?.data?.user || payload?.data || payload;
-};
-
-const normalizeLoginPayload = (payload) => {
-    const token = normalizeToken(
-        payload?.token ||
-        payload?.access_token ||
-        payload?.data?.token ||
-        payload?.data?.access_token
-    );
-
-    const user = normalizeUser(payload);
-
-    return {
-        token,
-        user,
-    };
-};
-
-const getFileExtension = (uri) => {
-    const cleanUri = uri.split('?')[0];
-    const parts = cleanUri.split('.');
-    return parts.length > 1 ? parts.pop().toLowerCase() : 'jpg';
-};
-
-const getMimeType = (extension) => {
-    switch (extension) {
-        case 'png':
-            return 'image/png';
-        case 'webp':
-            return 'image/webp';
-        case 'heic':
-            return 'image/heic';
-        case 'heif':
-            return 'image/heif';
-        case 'jpg':
-        case 'jpeg':
-        default:
-            return 'image/jpeg';
+const getFirstValidationMessage = (errors) => {
+    if (!errors || typeof errors !== 'object') {
+        return null;
     }
+
+    for (const messages of Object.values(errors)) {
+        if (Array.isArray(messages) && messages.length > 0) {
+            return messages[0];
+        }
+
+        if (typeof messages === 'string') {
+            return messages;
+        }
+    }
+
+    return null;
 };
 
 const request = async (path, options = {}) => {
@@ -65,7 +49,11 @@ const request = async (path, options = {}) => {
 
     const headers = {
         Accept: 'application/json',
-        ...(isFormData ? {} : {'Content-Type': 'application/json'}),
+        ...(isFormData
+            ? {}
+            : {
+                'Content-Type': 'application/json',
+            }),
         ...(options.headers || {}),
     };
 
@@ -73,36 +61,58 @@ const request = async (path, options = {}) => {
         headers.Authorization = `Bearer ${authToken}`;
     }
 
-    const response = await fetch(`${API_BASE_URL}${path}`, {
-        ...options,
-        headers,
-    });
+    let response;
+
+    try {
+        response = await fetch(`${API_BASE_URL}${path}`, {
+            ...options,
+            headers,
+        });
+    } catch (cause) {
+        const error = new Error(
+            'Unable to connect to the server. Check your API URL and network connection.'
+        );
+
+        error.code = 'NETWORK_ERROR';
+        error.cause = cause;
+
+        throw error;
+    }
+
+    const responseText = await response.text();
 
     let data = null;
-    const text = await response.text();
 
-    if (text) {
+    if (responseText) {
         try {
-            data = JSON.parse(text);
+            data = JSON.parse(responseText);
         } catch {
             data = {
-                message: text,
+                message: responseText,
             };
         }
     }
 
     if (!response.ok) {
-        const message =
-            data?.message ||
-            data?.error ||
-            data?.errors?.email?.[0] ||
-            data?.errors?.password?.[0] ||
-            data?.errors?.image?.[0] ||
-            data?.errors?.media?.[0] ||
-            `Request failed with status ${response.status}`;
+        const validationMessage = getFirstValidationMessage(
+            data?.errors
+        );
 
-        const error = new Error(message);
+        const error = new Error(
+            data?.message ||
+            validationMessage ||
+            data?.error ||
+            `Request failed with status ${response.status}`
+        );
+
         error.status = response.status;
+        error.code =
+            data?.code ||
+            (response.status === 422
+                ? 'VALIDATION_ERROR'
+                : null);
+
+        error.errors = data?.errors || null;
         error.data = data;
 
         throw error;
@@ -111,28 +121,41 @@ const request = async (path, options = {}) => {
     return data;
 };
 
+const normalizeLoginResponse = (data) => {
+    return {
+        token: normalizeToken(data?.access_token),
+        tokenType: data?.token_type || 'Bearer',
+        expiresAt: data?.expires_at || null,
+        abilities: Array.isArray(data?.abilities)
+            ? data.abilities
+            : [],
+        user: data?.user || null,
+        message: data?.message || null,
+    };
+};
+
 export const api = {
-    login: async ({email, password,device_name}) => {
+    login: async ({email, password, deviceName}) => {
         const data = await request('/auth/login', {
             method: 'POST',
             body: JSON.stringify({
                 email,
                 password,
-                device_name
+                device_name: deviceName,
             }),
         });
 
-        const session = normalizeLoginPayload(data);
+        const session = normalizeLoginResponse(data);
 
         if (!session.token) {
             throw new Error(
-                'Login succeeded but no API token was returned. Please return token/access_token from Laravel.'
+                'Login succeeded, but access_token was not returned.'
             );
         }
 
         if (!session.user) {
             throw new Error(
-                'Login succeeded but no user object was returned. Please return user from Laravel.'
+                'Login succeeded, but user was not returned.'
             );
         }
 
@@ -141,39 +164,28 @@ export const api = {
         return session;
     },
 
-    me: () => {
-        return request('/me');
+    me: async () => {
+        const data = await request('/auth/me', {
+            method: 'GET',
+        });
+
+        return {
+            user: data?.user || null,
+            abilities: Array.isArray(data?.abilities)
+                ? data.abilities
+                : [],
+        };
     },
 
     logout: () => {
-        return request('/logout', {
+        return request('/auth/logout', {
             method: 'POST',
         });
     },
 
-    uploadJobMedia: async (jobId, image) => {
-        if (!jobId) {
-            throw new Error('Job ID is required.');
-        }
-
-        if (!image?.uri) {
-            throw new Error('Image file is required.');
-        }
-
-        const extension = getFileExtension(image.uri);
-        const mimeType = image.mimeType || getMimeType(extension);
-
-        const formData = new FormData();
-
-        formData.append('image', {
-            uri: image.uri,
-            name: `job-${jobId}-${Date.now()}.${extension}`,
-            type: mimeType,
-        });
-
-        return request(`/provider/jobs/${jobId}/media`, {
+    logoutAll: () => {
+        return request('/auth/logout-all', {
             method: 'POST',
-            body: formData,
         });
     },
 };

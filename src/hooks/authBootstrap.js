@@ -1,26 +1,68 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { setToken, setUser, setLoading } from '../store/reducers/authSlice';
-import { AUTH_TOKEN_KEY, AUTH_USER_KEY } from '../constants/storage-keys';
-import { setApiToken } from '../api/client';
-import { secureStorage } from '../utils/secureStorage';
+import {
+    logout,
+    setLoading,
+    setSession,
+} from '../store/reducers/authSlice';
 
-export const loadStoredAuth = () => async (dispatch) => {
-    try {
-        const storedToken = await secureStorage.getItem(AUTH_TOKEN_KEY);
-        const storedUser = await AsyncStorage.getItem(AUTH_USER_KEY);
+import {
+    AUTH_SESSION_KEY,
+} from '../constants/storage-keys';
 
-        const token = storedToken ? JSON.parse(storedToken) : null;
-        const user = storedUser ? JSON.parse(storedUser) : null;
+import {
+    setApiToken,
+} from '../api/client';
 
-        if (token) {
-            setApiToken(token);
-            dispatch(setToken(token));
-        }
+import {
+    secureStorage,
+} from '../utils/secureStorage';
 
-        if (user) {
-            dispatch(setUser(user));
-        }
-    } finally {
-        dispatch(setLoading(false));
+const isExpired = (expiresAt) => {
+    if (!expiresAt) {
+        return false;
     }
+
+    const expirationTime =
+        new Date(expiresAt).getTime();
+
+    return (
+        Number.isFinite(expirationTime) &&
+        expirationTime <= Date.now()
+    );
 };
+
+export const loadStoredAuth =
+    () => async (dispatch) => {
+        try {
+            const storedSession =
+                await secureStorage.getItem(
+                    AUTH_SESSION_KEY
+                );
+
+            if (!storedSession) {
+                return;
+            }
+
+            const session =
+                JSON.parse(storedSession);
+
+            if (
+                !session?.token ||
+                isExpired(session.expiresAt)
+            ) {
+                dispatch(logout());
+                return;
+            }
+
+            setApiToken(session.token);
+            dispatch(setSession(session));
+        } catch (error) {
+            console.error(
+                'Unable to restore auth session:',
+                error
+            );
+
+            dispatch(logout());
+        } finally {
+            dispatch(setLoading(false));
+        }
+    };
