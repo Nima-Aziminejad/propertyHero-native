@@ -45,7 +45,7 @@ import AppButton from '../../components/buttons/AppButton';
 import {api} from '../../api/client';
 import {formatPrettyDate} from '../../utils/dateUtils';
 
-const REFRESH_INTERVAL = 30000;
+const REFRESH_INTERVAL = 21600000;
 
 const pad = (number) => (
     Number(number) < 10
@@ -92,7 +92,11 @@ const normalizeDate = (input) => {
         if (
             Number.isInteger(year) &&
             Number.isInteger(month) &&
-            Number.isInteger(day)
+            Number.isInteger(day) &&
+            month >= 1 &&
+            month <= 12 &&
+            day >= 1 &&
+            day <= 31
         ) {
             return [
                 year,
@@ -326,10 +330,6 @@ const DashboardScreen = () => {
             return;
         }
 
-        /*
-         * Do not launch another request for the same month
-         * while one is already running.
-         */
         if (pendingMonthsRef.current.has(key)) {
             return;
         }
@@ -355,10 +355,6 @@ const DashboardScreen = () => {
                 signal: controller.signal,
             });
 
-            /*
-             * Ignore an old response if a newer request for the
-             * same month has already been started.
-             */
             const latestVersion =
                 requestVersionsRef.current.get(key);
 
@@ -378,6 +374,19 @@ const DashboardScreen = () => {
                 requestError?.name === 'AbortError' ||
                 requestError?.name === 'CanceledError'
             ) {
+                return;
+            }
+
+            /*
+             * An empty month is valid.
+             * Some APIs return 404 or 204 when there are no jobs.
+             */
+            if (
+                requestError?.status === 404 ||
+                requestError?.status === 204
+            ) {
+                saveMonthJobs(key, []);
+                setError(null);
                 return;
             }
 
@@ -423,10 +432,6 @@ const DashboardScreen = () => {
         setMonthLoading,
     ]);
 
-    /*
-     * Used by AgendaListCalender.
-     * Calendar navigation is allowed to change activeYM.
-     */
     const handleNeedMonth = useCallback((
         year,
         month,
@@ -465,11 +470,36 @@ const DashboardScreen = () => {
         });
     }, [loadMonth]);
 
+    const resetToCurrentMonth = useCallback(() => {
+        const today = new Date();
+
+        const currentYear = today.getFullYear();
+        const currentMonth = today.getMonth() + 1;
+        const currentMonthKey = ymKey(
+            currentYear,
+            currentMonth
+        );
+        activeModeRef.current = 'calendar';
+        setActiveMode('calendar');
+
+        activeYMRef.current = currentMonthKey;
+        setActiveYM(currentMonthKey);
+
+        setError(null);
+
+        return loadMonth({
+            year: currentYear,
+            month: currentMonth,
+            forceRefresh: true,
+            activateMonth: false,
+        });
+    }, [loadMonth]);
+
     useFocusEffect(
         useCallback(() => {
             isScreenFocusedRef.current = true;
 
-            refreshVisibleData();
+            resetToCurrentMonth();
 
             return () => {
                 isScreenFocusedRef.current = false;
@@ -483,12 +513,10 @@ const DashboardScreen = () => {
 
                 abortControllersRef.current.clear();
                 pendingMonthsRef.current.clear();
-
                 setLoadingMonths({});
             };
-        }, [refreshVisibleData])
+        }, [resetToCurrentMonth])
     );
-
     useEffect(() => {
         const subscription = AppState.addEventListener(
             'change',
@@ -541,8 +569,8 @@ const DashboardScreen = () => {
 
         if (mode === 'list') {
             /*
-             * List mode always displays today's jobs.
-             * Fetch today's month without changing the calendar month.
+             * List mode always loads today's month,
+             * without changing the selected calendar month.
              */
             const today = new Date();
 
@@ -557,8 +585,8 @@ const DashboardScreen = () => {
         }
 
         /*
-         * When returning to calendar mode, preserve and refresh
-         * the month the provider was previously viewing.
+         * Return to the month that was previously visible
+         * in calendar mode.
          */
         const [year, month] =
             activeYMRef.current
@@ -641,101 +669,106 @@ const DashboardScreen = () => {
 
     return (
         <View style={styles.container}>
-            {error ? (
-                <View style={styles.errorBox}>
-                    <AppText style={styles.errorText}>
-                        {error}
-                    </AppText>
+            <View style={styles.content}>
+                {error ? (
+                    <View style={styles.errorBox}>
+                        <AppText style={styles.errorText}>
+                            {error}
+                        </AppText>
 
-                    <AppButton
-                        style={styles.retryButton}
-                        onPress={handleRetry}
-                        title="Try Again"
-                    />
-                </View>
-            ) : (
-                <View style={styles.content}>
-                    {activeMode === 'calendar' ? (
-                        <>
-                            <View style={styles.box}>
-                                <AppText variant="bold">
-                                    Bookings:
+                        <AppButton
+                            style={styles.retryButton}
+                            onPress={handleRetry}
+                            title="Try Again"
+                        />
+                    </View>
+                ) : null}
+
+                {activeMode === 'calendar' ? (
+                    <>
+                        <View style={styles.box}>
+                            <AppText variant="bold">
+                                Bookings:
+                            </AppText>
+
+                            <View style={styles.circle}>
+                                <View style={styles.blueCircle} />
+
+                                <AppText variant="medium">
+                                    Upcoming
+                                </AppText>
+                            </View>
+
+                            <View style={styles.circle}>
+                                <View style={styles.yellowCircle} />
+
+                                <AppText variant="medium">
+                                    Completed
+                                </AppText>
+                            </View>
+                        </View>
+
+                        <AgendaListCalender
+                            jobs={calendarJobs}
+                            activeYM={activeYM}
+                            edgePadding={
+                                sharedPaddingHorizontal
+                            }
+                            loading={calendarLoading}
+                            onNeedMonth={handleNeedMonth}
+                        />
+                    </>
+                ) : (
+                    <View style={styles.listContainer}>
+                        <View style={styles.listTitleRow}>
+                            <View>
+                                <AppText
+                                    variant="bold"
+                                    style={styles.listTitle}
+                                >
+                                    Today’s bookings
                                 </AppText>
 
-                                <View style={styles.circle}>
-                                    <View style={styles.blueCircle} />
-
-                                    <AppText variant="medium">
-                                        Upcoming
-                                    </AppText>
-                                </View>
-
-                                <View style={styles.circle}>
-                                    <View style={styles.yellowCircle} />
-
-                                    <AppText variant="medium">
-                                        Completed
-                                    </AppText>
-                                </View>
+                                <AppText
+                                    variant="medium"
+                                    style={styles.listDate}
+                                >
+                                    {formatPrettyDate(
+                                        getTodayYMD()
+                                    )}
+                                </AppText>
                             </View>
 
-                            <AgendaListCalender
-                                jobs={calendarJobs}
-                                activeYM={activeYM}
-                                edgePadding={
-                                    sharedPaddingHorizontal
-                                }
-                                loading={calendarLoading}
-                                onNeedMonth={handleNeedMonth}
-                            />
-                        </>
-                    ) : (
-                        <View style={styles.listContainer}>
-                            <View style={styles.listTitleRow}>
-                                <View>
-                                    <AppText
-                                        variant="bold"
-                                        style={styles.listTitle}
-                                    >
-                                        Today’s bookings
-                                    </AppText>
-
-                                    <AppText
-                                        variant="medium"
-                                        style={styles.listDate}
-                                    >
-                                        {formatPrettyDate(
-                                            getTodayYMD()
-                                        )}
-                                    </AppText>
-                                </View>
-
-                                {listLoading ? (
-                                    <ActivityIndicator
-                                        size="small"
-                                        color={AppColors.primary}
-                                    />
-                                ) : null}
-                            </View>
-
-                            <FlatList
-                                data={todayBookings}
-                                renderItem={renderListItem}
-                                keyExtractor={keyExtractor}
-                                ListEmptyComponent={
-                                    listLoading
-                                        ? null
-                                        : EmptyCard
-                                }
-                                showsVerticalScrollIndicator={false}
-                                contentContainerStyle={
-                                    styles.listContent
-                                }
-                            />
+                            {listLoading ? (
+                                <ActivityIndicator
+                                    size="small"
+                                    color={AppColors.primary}
+                                />
+                            ) : null}
                         </View>
-                    )}
-                </View>
-            )}
+
+                        <FlatList
+                            data={todayBookings}
+                            renderItem={renderListItem}
+                            keyExtractor={keyExtractor}
+
+                            initialNumToRender={5}
+                            maxToRenderPerBatch={5}
+                            updateCellsBatchingPeriod={100}
+                            windowSize={5}
+                            removeClippedSubviews={true}
+
+                            ListEmptyComponent={
+                                listLoading
+                                    ? null
+                                    : <EmptyCard />
+                            }
+                            showsVerticalScrollIndicator={false}
+                            contentContainerStyle={styles.listContent}
+                        />
+                    </View>
+                )}
+            </View>
 
             <View style={styles.containerTwo}>
                 <Pressable
@@ -827,12 +860,12 @@ const styles = StyleSheet.create({
     },
 
     errorBox: {
-        marginTop: s(12),
-        padding: s(12),
+        marginBottom: s(10),
+        padding: s(10),
         borderRadius: s(8),
         backgroundColor: AppColors.lightGray,
         alignItems: 'center',
-        rowGap: s(10),
+        rowGap: s(8),
     },
 
     errorText: {

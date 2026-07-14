@@ -1,17 +1,77 @@
-import React from 'react'
-import {View, StyleSheet, Image, ScrollView} from 'react-native'
-import {sharedPaddingBottom, sharedPaddingHorizontal, sharedPaddingTop} from "../../styles/sharedStyles";
-import {s, vs} from 'react-native-size-matters'
-import {AppColors} from "../../styles/colors";
-import {Ionicons} from "@expo/vector-icons";
-import AppText from "../texts/AppText";
-import Item from "./Item";
+import React from 'react';
 
-const AppProfile = ({user,role}) => {
-    const capitalizeWords = (text = '') => {
-        return text.trim().toLowerCase().split(/\s+/)
-            .map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
-    };
+import {
+    View,
+    StyleSheet,
+    Image,
+    ScrollView,
+    ActivityIndicator,
+} from 'react-native';
+
+import {s} from 'react-native-size-matters';
+import {Ionicons} from '@expo/vector-icons';
+
+import {
+    sharedPaddingBottom,
+    sharedPaddingHorizontal,
+    sharedPaddingTop,
+} from '../../styles/sharedStyles';
+
+import {AppColors} from '../../styles/colors';
+import AppText from '../texts/AppText';
+import Item from './Item';
+
+const capitalizeWords = (text = '') => {
+    return String(text)
+        .trim()
+        .toLowerCase()
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((word) => (
+            word.charAt(0).toUpperCase() +
+            word.slice(1)
+        ))
+        .join(' ');
+};
+
+const safeValue = (value) => {
+    if (
+        value === null ||
+        value === undefined ||
+        value === ''
+    ) {
+        return 'Not provided';
+    }
+
+    return String(value);
+};
+
+const AppProfile = ({
+                        user,
+                        role = '',
+                    }) => {
+    if (!user) {
+        return (
+            <View style={styles.loadingContainer}>
+                <ActivityIndicator
+                    size="large"
+                    color={AppColors.primary}
+                />
+
+                <AppText style={styles.loadingText}>
+                    Loading profile...
+                </AppText>
+            </View>
+        );
+    }
+
+    const fullName = [
+        capitalizeWords(user?.name),
+        capitalizeWords(user?.family),
+    ]
+        .filter(Boolean)
+        .join(' ');
+
     return (
         <View style={styles.container}>
             <ScrollView
@@ -21,9 +81,11 @@ const AppProfile = ({user,role}) => {
                 <View style={styles.box}>
                     <View style={styles.profileImageBox}>
                         <View style={styles.profileImageWrapper}>
-                            {user.photo ? (
+                            {user?.photo ? (
                                 <Image
-                                    source={{ uri: user.photo }}
+                                    source={{
+                                        uri: user.photo,
+                                    }}
                                     style={styles.profileImage}
                                     resizeMode="cover"
                                 />
@@ -35,28 +97,55 @@ const AppProfile = ({user,role}) => {
                                 />
                             )}
                         </View>
-                        <View>
-                            <AppText variant='bold' style={styles.userName}>{capitalizeWords(user.name)} {capitalizeWords(user.family)}</AppText>
-                        </View>
-                        <View>
-                            <AppText variant='bold' style={styles.userRole}>{capitalizeWords(role)}</AppText>
-                        </View>
+
+                        <AppText
+                            variant="bold"
+                            style={styles.userName}
+                        >
+                            {fullName || 'User'}
+                        </AppText>
+
+                        <AppText
+                            variant="bold"
+                            style={styles.userRole}
+                        >
+                            {capitalizeWords(role)}
+                        </AppText>
                     </View>
+
                     <View style={styles.items}>
-                        <Item label="Email" value={user.email} />
-                        <Item label="Phone" value={user.phone} />
-                        <Item label="Gender" value={user.gender} />
-                        <Item label="Address" value={user.address} />
-                        <Item label="Postcode" value={user.postcode} />
+                        <Item
+                            label="Email"
+                            value={safeValue(user?.email)}
+                        />
+
+                        <Item
+                            label="Phone"
+                            value={safeValue(user?.phone)}
+                        />
+
+                        <Item
+                            label="Gender"
+                            value={safeValue(user?.gender)}
+                        />
+
+                        <Item
+                            label="Address"
+                            value={safeValue(user?.address)}
+                        />
+
+                        <Item
+                            label="Postcode"
+                            value={safeValue(user?.postcode)}
+                        />
                     </View>
-                </View>npx expo-doctor
+                </View>
             </ScrollView>
-
         </View>
-    )
-}
+    );
+};
 
-export default AppProfile
+export default AppProfile;
 
 const styles = StyleSheet.create({
     container: {
@@ -64,22 +153,25 @@ const styles = StyleSheet.create({
         paddingHorizontal: sharedPaddingHorizontal,
         paddingTop: sharedPaddingTop,
     },
+
     scrollContent: {
-        paddingBottom: sharedPaddingBottom,
         flexGrow: 1,
+        paddingBottom: sharedPaddingBottom,
     },
+
     box: {
-        flexDirection: "column",
-        justifyContent: "flex-start",
-        alignItems: "stretch",
+        flexDirection: 'column',
+        justifyContent: 'flex-start',
+        alignItems: 'stretch',
         gap: s(4),
     },
-    profileImageBox:{
+
+    profileImageBox: {
         flexDirection: 'column',
-        justifyContent: "center",
+        justifyContent: 'center',
         alignItems: 'center',
-        gap: 0
     },
+
     profileImageWrapper: {
         width: s(90),
         height: s(90),
@@ -89,22 +181,43 @@ const styles = StyleSheet.create({
         borderColor: AppColors.white,
         alignItems: 'center',
         justifyContent: 'center',
-        alignSelf: 'center',
         overflow: 'hidden',
-        marginBottom: s(5)
+        marginBottom: s(5),
     },
-    userName:{
+
+    profileImage: {
+        width: '100%',
+        height: '100%',
+    },
+
+    userName: {
         color: AppColors.second,
-        fontSize: s(19)
+        fontSize: s(19),
+        textAlign: 'center',
     },
-    userRole:{
+
+    userRole: {
         color: AppColors.medGray,
-        fontSize: s(16)
+        fontSize: s(16),
+        textAlign: 'center',
     },
-    items:{
-        flexDirection: "column",
-        justifyContent: "flex-start",
+
+    items: {
+        flexDirection: 'column',
+        justifyContent: 'flex-start',
         alignItems: 'stretch',
-        gap: s(13)
-    }
-})
+        gap: s(13),
+        marginTop: s(16),
+    },
+
+    loadingContainer: {
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+
+    loadingText: {
+        marginTop: s(10),
+        color: AppColors.second,
+    },
+});

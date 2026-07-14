@@ -3,14 +3,15 @@ import React, {
     useState,
     useCallback,
     useRef,
+    useEffect,
 } from 'react';
 
 import {
     View,
-    Text,
     StyleSheet,
     ActivityIndicator,
     TouchableOpacity,
+    FlatList,
 } from 'react-native';
 
 import {Ionicons} from '@expo/vector-icons';
@@ -19,16 +20,12 @@ import AntDesign from '@expo/vector-icons/AntDesign';
 import EvilIcons from '@expo/vector-icons/EvilIcons';
 
 import {
-    AgendaList,
     ExpandableCalendar,
     CalendarProvider,
 } from 'react-native-calendars';
 
 import {s} from 'react-native-size-matters';
-import {
-    useNavigation,
-    useFocusEffect,
-} from '@react-navigation/native';
+import {useNavigation} from '@react-navigation/native';
 
 import {AppColors} from '../../styles/colors';
 import AppText from '../texts/AppText';
@@ -38,9 +35,9 @@ const UPCOMING_COLOR = '#2F6BFF';
 const COMPLETED_COLOR = '#FFB800';
 
 const pad2 = (number) => (
-    number < 10
-        ? `0${number}`
-        : `${number}`
+    Number(number) < 10
+        ? `0${Number(number)}`
+        : `${Number(number)}`
 );
 
 const todayLocal = () => {
@@ -58,14 +55,23 @@ const normalizeYMD = (input) => {
         return null;
     }
 
-    const parts = String(input).split('-');
+    const rawValue = String(input).trim();
+    const directParts = rawValue.slice(0, 10).split('-');
 
-    if (parts.length === 3) {
-        const year = Number(parts[0]);
-        const month = Number(parts[1]);
-        const day = Number(parts[2]);
+    if (directParts.length === 3) {
+        const year = Number(directParts[0]);
+        const month = Number(directParts[1]);
+        const day = Number(directParts[2]);
 
-        if (year && month && day) {
+        if (
+            Number.isInteger(year) &&
+            Number.isInteger(month) &&
+            Number.isInteger(day) &&
+            month >= 1 &&
+            month <= 12 &&
+            day >= 1 &&
+            day <= 31
+        ) {
             return `${year}-${pad2(month)}-${pad2(day)}`;
         }
     }
@@ -112,7 +118,8 @@ const buildMarkedDates = (
         }
 
         const isCompleted =
-            job?.status === 'completed';
+            String(job?.status).toLowerCase() ===
+            'completed';
 
         if (!countsByDate[dateKey]) {
             countsByDate[dateKey] = {
@@ -172,14 +179,19 @@ const parseMonthFromRNCalendars = (event) => {
     }
 
     const year =
-        event.year ||
+        Number(event.year) ||
         Number(event.dateString?.slice(0, 4));
 
     const month =
-        event.month ||
+        Number(event.month) ||
         Number(event.dateString?.slice(5, 7));
 
-    if (!year || !month) {
+    if (
+        !Number.isInteger(year) ||
+        !Number.isInteger(month) ||
+        month < 1 ||
+        month > 12
+    ) {
         return null;
     }
 
@@ -200,7 +212,7 @@ const ItemCard = React.memo(function ItemCard({
                     variant="bold"
                     style={styles.customerText}
                 >
-                    {item.customer}
+                    {item.customer || '(No customer)'}
                 </AppText>
 
                 <AppText
@@ -239,7 +251,7 @@ const ItemCard = React.memo(function ItemCard({
                             variant="medium"
                             style={styles.metaText}
                         >
-                            {item.time}
+                            {item.time || 'Not specified'}
                         </AppText>
                     </View>
                 </View>
@@ -256,7 +268,7 @@ const ItemCard = React.memo(function ItemCard({
                             variant="medium"
                             style={styles.metaText}
                         >
-                            {item.type}
+                            {item.type || 'Not specified'}
                         </AppText>
                     </View>
                 </View>
@@ -273,7 +285,8 @@ const ItemCard = React.memo(function ItemCard({
                             variant="medium"
                             style={styles.metaText}
                         >
-                            {item.address}
+                            {item.address ||
+                                'Address not available'}
                         </AppText>
                     </View>
                 </View>
@@ -300,15 +313,16 @@ const ItemCard = React.memo(function ItemCard({
 const EmptyCard = React.memo(function EmptyCard() {
     return (
         <View style={styles.emptyCard}>
-            <Text style={styles.emptyText}>
+            <AppText style={styles.emptyText}>
                 You have no booking for the selected date
-            </Text>
+            </AppText>
         </View>
     );
 });
 
 const AgendaListCalender = ({
                                 jobs = [],
+                                activeYM,
                                 edgePadding = 0,
                                 loading = false,
                                 onNeedMonth,
@@ -319,18 +333,8 @@ const AgendaListCalender = ({
         todayLocal()
     );
 
-    /*
-     * ExpandableCalendar does not provide separate public
-     * open() and close() methods. Its ref provides
-     * toggleCalendarPosition().
-     */
     const calendarRef = useRef(null);
-
-    /*
-     * The calendar starts open because initialPosition is OPEN.
-     */
     const isCalendarOpenRef = useRef(true);
-
     const lastRequestedMonthRef = useRef(null);
 
     const openCalendar = useCallback(() => {
@@ -355,28 +359,27 @@ const AgendaListCalender = ({
         },
         []
     );
+    useEffect(() => {
+        if (!activeYM) {
+            return;
+        }
 
-    useFocusEffect(
-        useCallback(() => {
-            const today = todayLocal();
+        const today = todayLocal();
+        const todayYM = today.slice(0, 7);
 
-            setSelectedDate(today);
-            requestAnimationFrame(() => {
-                openCalendar();
-            });
+        const nextSelectedDate =
+            activeYM === todayYM
+                ? today
+                : `${activeYM}-01`;
 
-            const [year, month] = today
-                .split('-')
-                .map(Number);
-
-            if (typeof onNeedMonth === 'function') {
-                onNeedMonth(year, month);
+        setSelectedDate((currentDate) => {
+            if (currentDate?.slice(0, 7) === activeYM) {
+                return currentDate;
             }
-        }, [
-            onNeedMonth,
-            openCalendar,
-        ])
-    );
+
+            return nextSelectedDate;
+        });
+    }, [activeYM]);
 
     const markedDates = useMemo(() => {
         return buildMarkedDates(
@@ -388,15 +391,14 @@ const AgendaListCalender = ({
         selectedDate,
     ]);
 
-    const itemsForSelected = useMemo(() => {
+    const jobsForSelectedDate = useMemo(() => {
         const dateKey = normalizeYMD(selectedDate);
 
-        const dayJobs = (jobs || []).filter((job) => {
-            return normalizeYMD(job.date) === dateKey;
-        });
-
-        const data = dayJobs.length
-            ? dayJobs.map((job) => ({
+        return (jobs || [])
+            .filter((job) => (
+                normalizeYMD(job?.date) === dateKey
+            ))
+            .map((job) => ({
                 id: String(job.jobId || job.id),
                 customer:
                     job.customer ||
@@ -409,20 +411,7 @@ const AgendaListCalender = ({
                 address: job.address,
                 status: job.status,
                 raw: job,
-            }))
-            : [
-                {
-                    id: '__empty__',
-                    _empty: true,
-                },
-            ];
-
-        return [
-            {
-                title: selectedDate,
-                data,
-            },
-        ];
+            }));
     }, [
         jobs,
         selectedDate,
@@ -430,10 +419,22 @@ const AgendaListCalender = ({
 
     const handleViewDetail = useCallback(
         (item) => {
+            const jobId =
+                item?.raw?.jobId ||
+                item?.raw?.id ||
+                item?.id;
+
+            if (
+                !jobId ||
+                jobId === '__empty__'
+            ) {
+                return;
+            }
+
             navigation.navigate(
                 'BookingDetails',
                 {
-                    jobId: item.id,
+                    jobId,
                 }
             );
         },
@@ -441,18 +442,12 @@ const AgendaListCalender = ({
     );
 
     const renderItem = useCallback(
-        ({item}) => {
-            if (item._empty) {
-                return <EmptyCard />;
-            }
-
-            return (
-                <ItemCard
-                    item={item}
-                    onViewDetail={handleViewDetail}
-                />
-            );
-        },
+        ({item}) => (
+            <ItemCard
+                item={item}
+                onViewDetail={handleViewDetail}
+            />
+        ),
         [handleViewDetail]
     );
 
@@ -483,10 +478,14 @@ const AgendaListCalender = ({
 
             lastRequestedMonthRef.current = key;
 
+            /*
+             * Do not force refresh during normal navigation.
+             * The parent cache handles already-loaded months.
+             */
             onNeedMonth(
                 parsed.year,
                 parsed.month,
-                true
+                false
             );
         },
         [onNeedMonth]
@@ -494,9 +493,6 @@ const AgendaListCalender = ({
 
     const handleMonthChange = useCallback(
         (event) => {
-            /*
-             * Load the jobs for the newly visible month.
-             */
             requestMonth(event);
         },
         [requestMonth]
@@ -504,16 +500,15 @@ const AgendaListCalender = ({
 
     const handleDayPress = useCallback(
         (day) => {
-            if (!day?.dateString) {
+            const nextDate =
+                normalizeYMD(day?.dateString);
+
+            if (!nextDate) {
                 return;
             }
 
-            setSelectedDate(day.dateString);
+            setSelectedDate(nextDate);
 
-            /*
-             * Collapse to week view after the user
-             * explicitly selects a date.
-             */
             requestAnimationFrame(() => {
                 closeCalendar();
             });
@@ -523,22 +518,24 @@ const AgendaListCalender = ({
 
     const handleDateChanged = useCallback(
         (date) => {
-            /*
-             * Keep CalendarProvider synchronized.
-             *
-             * Do not close the calendar here because this callback
-             * can also run during month navigation.
-             */
-            setSelectedDate(date);
+            const normalizedDate =
+                normalizeYMD(date);
+
+            if (!normalizedDate) {
+                return;
+            }
+
+            setSelectedDate((currentDate) => (
+                currentDate === normalizedDate
+                    ? currentDate
+                    : normalizedDate
+            ));
         },
         []
     );
 
     const handlePreviousMonth = useCallback(
         (subtractMonth) => {
-            /*
-             * Arrow navigation must always show the full month.
-             */
             openCalendar();
             subtractMonth();
         },
@@ -547,18 +544,10 @@ const AgendaListCalender = ({
 
     const handleNextMonth = useCallback(
         (addMonth) => {
-            /*
-             * Arrow navigation must always show the full month.
-             */
             openCalendar();
             addMonth();
         },
         [openCalendar]
-    );
-
-    const renderSectionHeader = useCallback(
-        () => null,
-        []
     );
 
     const renderArrow = useCallback(
@@ -582,12 +571,11 @@ const AgendaListCalender = ({
 
     if (loading) {
         return (
-            <View
-                style={[
-                    styles.containerTwo,
-                ]}
-            >
-                <ActivityIndicator size="large" />
+            <View style={styles.loadingContainer}>
+                <ActivityIndicator
+                    size="large"
+                    color={AppColors.primary}
+                />
             </View>
         );
     }
@@ -595,73 +583,46 @@ const AgendaListCalender = ({
     return (
         <View style={styles.container}>
             <CalendarProvider
+                key={activeYM}
                 date={selectedDate}
                 onDateChanged={handleDateChanged}
             >
                 <View style={styles.flex}>
                     <ExpandableCalendar
                         ref={calendarRef}
-
-                        /*
-                         * Open on first render and show all
-                         * days of the month.
-                         */
                         initialPosition={
                             ExpandableCalendar
                                 .positions
                                 .OPEN
                         }
-
-                        /*
-                         * We close it ourselves in handleDayPress.
-                         * This avoids accidental closing when
-                         * navigation changes the provider date.
-                         */
                         closeOnDayPress={false}
-
                         onDayPress={handleDayPress}
                         onCalendarToggled={
                             handleCalendarToggled
                         }
-
                         firstDay={1}
                         allowShadow={false}
-
-                        /*
-                         * Users can still pull the knob up/down.
-                         */
                         disablePan={false}
                         hideKnob={false}
-
                         disableWeekScroll
                         markingType="multi-dot"
                         markedDates={markedDates}
-
                         style={{
                             marginHorizontal:
                                 -edgePadding,
                         }}
-
-                        pastScrollRange={8}
-                        futureScrollRange={8}
-
+                        pastScrollRange={24}
+                        futureScrollRange={24}
                         onMonthChange={
                             handleMonthChange
                         }
-
-                        /*
-                         * Ensure arrow navigation first expands
-                         * the calendar and then changes month.
-                         */
                         onPressArrowLeft={
                             handlePreviousMonth
                         }
                         onPressArrowRight={
                             handleNextMonth
                         }
-
                         renderArrow={renderArrow}
-
                         theme={{
                             'stylesheet.day.basic': {
                                 selected: {
@@ -684,28 +645,26 @@ const AgendaListCalender = ({
                         }}
                     />
 
-                    <AgendaList
-                        sections={itemsForSelected}
+                    <FlatList
+                        data={jobsForSelectedDate}
                         renderItem={renderItem}
                         keyExtractor={keyExtractor}
-                        renderSectionHeader={
-                            renderSectionHeader
-                        }
-                        sectionStyle={
-                            styles.sectionStyle
-                        }
+
+                        ListEmptyComponent={<EmptyCard />}
+
                         initialNumToRender={4}
                         maxToRenderPerBatch={4}
                         updateCellsBatchingPeriod={80}
-                        windowSize={3}
-                        removeClippedSubviews={false}
-                        stickySectionHeadersEnabled={
-                            false
-                        }
+                        windowSize={5}
+                        removeClippedSubviews={true}
+
+                        showsVerticalScrollIndicator={false}
                         style={styles.flex}
-                        contentContainerStyle={
-                            styles.agendaContent
-                        }
+                        contentContainerStyle={[
+                            styles.agendaContent,
+                            jobsForSelectedDate.length === 0 &&
+                            styles.emptyListContent,
+                        ]}
                     />
                 </View>
             </CalendarProvider>
@@ -724,19 +683,16 @@ const styles = StyleSheet.create({
         flex: 1,
         paddingHorizontal: 0,
     },
-    containerTwo:{
-        flex: 1,
-        paddingHorizontal: 0,
-        marginTop: s(50)
-    },
 
-    center: {
+    loadingContainer: {
+        marginTop: s(50),
         alignItems: 'center',
         justifyContent: 'center',
     },
 
     loadingText: {
         marginTop: s(12),
+        color: AppColors.second,
     },
 
     arrowButton: {
@@ -747,13 +703,8 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
     },
 
-    sectionStyle: {
-        paddingVertical: s(8),
-        paddingHorizontal: s(8),
-    },
-
     agendaContent: {
-        paddingBottom: s(16),
+        paddingBottom: s(130),
     },
 
     card: {
@@ -840,5 +791,8 @@ const styles = StyleSheet.create({
     emptyText: {
         color: AppColors.second,
         fontSize: s(13),
+    },
+    emptyListContent: {
+        flexGrow: 1,
     },
 });
