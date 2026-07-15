@@ -245,18 +245,33 @@ export const api = {
         );
         return data?.data ?? data;
     },
-    providerStartJob: async ({jobId, signal = undefined,}) => {
+    providerStartJob: async ({jobId, latitude, longitude, accuracy = null, signal = undefined,}) => {
         if (!jobId) {
             throw new Error('A job ID is required.');
         }
+
+        if (
+            !Number.isFinite(latitude) ||
+            !Number.isFinite(longitude)
+        ) {
+            throw new Error(
+                'A valid provider location is required.'
+            );
+        }
+
         const data = await request(
             `/provider/jobs/${encodeURIComponent(jobId)}/start`,
             {
                 method: 'POST',
-                body: JSON.stringify({}),
+                body: JSON.stringify({
+                    latitude,
+                    longitude,
+                    accuracy,
+                }),
                 signal,
             }
         );
+
         return data?.data ?? data;
     },
 

@@ -12,7 +12,7 @@ import {
     Alert,
     Linking,
     ActivityIndicator,
-    Image,
+    Image, Text,
 } from 'react-native';
 
 import {
@@ -21,6 +21,7 @@ import {
 } from '@expo/vector-icons';
 
 import * as ImagePicker from 'expo-image-picker';
+import * as Location from 'expo-location';
 import {s} from 'react-native-size-matters';
 import { showMessage } from 'react-native-flash-message';
 import Modal from 'react-native-modal';
@@ -100,6 +101,30 @@ const getRequestErrorMessage = (requestError, fallbackMessage) => {
     );
 };
 
+const degreesToRadians = (degrees) => {
+    return degrees * (Math.PI / 180);
+};
+
+const calculateDistanceMeters = (latitudeOne, longitudeOne, latitudeTwo, longitudeTwo) => {
+    const earthRadius = 6371000;
+    const latitudeDifference = degreesToRadians(latitudeTwo - latitudeOne);
+    const longitudeDifference = degreesToRadians(longitudeTwo - longitudeOne);
+    const latitudeOneRadians = degreesToRadians(latitudeOne);
+    const latitudeTwoRadians = degreesToRadians(latitudeTwo);
+    const a =
+        Math.sin(latitudeDifference / 2) ** 2 +
+        Math.cos(latitudeOneRadians) *
+        Math.cos(latitudeTwoRadians) *
+        Math.sin(longitudeDifference / 2) ** 2;
+
+    const c = 2 * Math.atan2(
+        Math.sqrt(a),
+        Math.sqrt(1 - a)
+    );
+
+    return earthRadius * c;
+};
+
 const BookingDetails = ({route}) => {
     const jobId = route.params?.jobId;
 
@@ -111,6 +136,10 @@ const BookingDetails = ({route}) => {
     const [showMediaModal, setShowMediaModal] = useState(false);
 
     const [media, setMedia] = useState([]);
+    const [providerLocation, setProviderLocation,] = useState(null);
+    const [locationPermission, setLocationPermission,] = useState(null);
+    const [locationLoading, setLocationLoading,] = useState(false);
+    const [locationError, setLocationError,] = useState(null);
 
     const fetchBooking = useCallback(
         async (signal = undefined) => {
@@ -182,6 +211,113 @@ const BookingDetails = ({route}) => {
             controller.abort();
         };
     }, [fetchBooking]);
+    useEffect(() => {
+        if (!booking) {
+            return undefined;
+        }
+
+        const completed = isCompletedStatus(
+            booking.status
+        );
+
+        const isToday =
+            booking.schedule?.date === getTodayYMD();
+
+        const hasStarted = Boolean(
+            booking.clock?.started_at
+        );
+
+        if (completed || !isToday || hasStarted) {
+            return undefined;
+        }
+
+        let locationSubscription = null;
+        let mounted = true;
+
+        const beginLocationWatch = async () => {
+            setLocationLoading(true);
+            setLocationError(null);
+
+            try {
+                const permission =
+                    await Location
+                        .requestForegroundPermissionsAsync();
+
+                if (!mounted) {
+                    return;
+                }
+
+                setLocationPermission(
+                    permission.status
+                );
+
+                if (permission.status !== 'granted') {
+                    setLocationError(
+                        'Location permission is required to start this job.'
+                    );
+
+                    return;
+                }
+
+                const currentLocation =
+                    await Location.getCurrentPositionAsync({
+                        accuracy: Location.Accuracy.High,
+                    });
+
+                if (!mounted) {
+                    return;
+                }
+
+                setProviderLocation(
+                    currentLocation
+                );
+
+                locationSubscription =
+                    await Location.watchPositionAsync(
+                        {
+                            accuracy:
+                            Location.Accuracy.High,
+
+                            distanceInterval: 10,
+
+                            timeInterval: 5000,
+                        },
+                        (nextLocation) => {
+                            if (mounted) {
+                                setProviderLocation(
+                                    nextLocation
+                                );
+
+                                setLocationError(null);
+                            }
+                        }
+                    );
+            } catch (locationRequestError) {
+                console.error(
+                    'Failed to get provider location:',
+                    locationRequestError
+                );
+
+                if (mounted) {
+                    setLocationError(
+                        'Unable to determine your current location.'
+                    );
+                }
+            } finally {
+                if (mounted) {
+                    setLocationLoading(false);
+                }
+            }
+        };
+        beginLocationWatch();
+        return () => {
+            mounted = false;
+
+            if (locationSubscription) {
+                locationSubscription.remove();
+            }
+        };
+    }, [booking]);
 
     const pickFromGallery = async () => {
         setShowMediaModal(false);
@@ -331,12 +467,54 @@ const BookingDetails = ({route}) => {
         await Linking.openURL(url);
     };
     const handleStartJob = useCallback(async () => {
-        if (!jobId || clockAction) {return;}
-        setClockAction('start');
-        try {const result = await api.providerStartJob({jobId,});
-            setBooking(result);
+        if (
+            !jobId ||
+            clockAction ||
+            !providerLocation
+        ) {
+            return;
+        }
+
+        const latitude =
+            providerLocation.coords?.latitude;
+
+        const longitude =
+            providerLocation.coords?.longitude;
+
+        const accuracy =
+            providerLocation.coords?.accuracy;
+
+        if (
+            !Number.isFinite(latitude) ||
+            !Number.isFinite(longitude)
+        ) {
             showMessage({
-                message: 'Job started: Your clock-in time has been recorded.',
+                message:
+                    'Your current location is unavailable.',
+                type: 'danger',
+            });
+
+            return;
+        }
+
+        setClockAction('start');
+
+        try {
+            const result = await api.providerStartJob({
+                jobId,
+                latitude,
+                longitude,
+                accuracy:
+                    Number.isFinite(accuracy)
+                        ? accuracy
+                        : null,
+            });
+
+            setBooking(result);
+
+            showMessage({
+                message:
+                    'Job started: Your clock-in time and location have been recorded.',
                 type: 'success',
             });
         } catch (requestError) {
@@ -357,7 +535,11 @@ const BookingDetails = ({route}) => {
         } finally {
             setClockAction(null);
         }
-    }, [jobId, clockAction,]);
+    }, [
+        jobId,
+        clockAction,
+        providerLocation,
+    ]);
     const completeJob = useCallback(async () => {
         if (!jobId || clockAction) {
             return;
@@ -442,7 +624,31 @@ const BookingDetails = ({route}) => {
     const jobIsToday = booking.schedule?.date === getTodayYMD();
     const hasStarted = Boolean(booking.clock?.started_at);
     const hasCompleted = Boolean(booking.clock?.completed_at);
-    const showClockSection = completed || jobIsToday;
+    const showClockSection = completed || hasStarted;
+    const jobLatitude = Number(booking.location?.latitude);
+    const jobLongitude = Number(booking.location?.longitude);
+    const providerLatitude = Number(providerLocation?.coords?.latitude);
+    const providerLongitude = Number(providerLocation?.coords?.longitude);
+    const locationAccuracy = Number(providerLocation?.coords?.accuracy);
+    const allowedDistance = Number(booking.location?.start_tolerance_meters || 150);
+    const hasJobCoordinates = Number.isFinite(jobLatitude) && Number.isFinite(jobLongitude);
+    const hasProviderCoordinates = Number.isFinite(providerLatitude) && Number.isFinite(providerLongitude);
+    const distanceFromJob = hasJobCoordinates && hasProviderCoordinates
+            ? calculateDistanceMeters(
+                providerLatitude,
+                providerLongitude,
+                jobLatitude,
+                jobLongitude
+            ) : null;
+
+    const isNearJob = distanceFromJob !== null && distanceFromJob <= allowedDistance;
+    const canStartJob =
+        !completed &&
+        jobIsToday &&
+        !hasStarted &&
+        locationPermission === 'granted' &&
+        isNearJob &&
+        !locationLoading;
 
     return (
         <View style={styles.container}>
@@ -673,50 +879,19 @@ const BookingDetails = ({route}) => {
                             <Divider />
                             <SectionTitle title="Clock in log" />
 
-                            <InfoRowTwo
+                            <InfoRow
                                 label="Clocked in"
                                 value={
                                     booking.clock?.started_at
                                         ?.formatted_datetime
                                 }
-                                extra={
-                                    !completed &&
-                                    jobIsToday &&
-                                    !hasStarted ? (
-                                        <AppButton
-                                            title="Start Job"
-                                            onPress={handleStartJob}
-                                            loading={clockAction === 'start'}
-                                            disabled={Boolean(clockAction)}
-                                            fullWidth={false}
-                                            style={styles.clockButton}
-                                            textStyle={styles.clockButtonText}
-                                        />
-                                    ) : null
-                                }
                             />
 
-                            <InfoRowTwo
+                            <InfoRow
                                 label="Completed"
                                 value={
                                     booking.clock?.completed_at
                                         ?.formatted_datetime
-                                }
-                                extra={
-                                    !completed &&
-                                    jobIsToday &&
-                                    hasStarted &&
-                                    !hasCompleted ? (
-                                        <AppButton
-                                            title="Finish Job"
-                                            onPress={handleFinishJob}
-                                            loading={clockAction === 'finish'}
-                                            disabled={Boolean(clockAction)}
-                                            fullWidth={false}
-                                            style={styles.clockButton}
-                                            textStyle={styles.clockButtonText}
-                                        />
-                                    ) : null
                                 }
                             />
 
@@ -739,8 +914,6 @@ const BookingDetails = ({route}) => {
                                             : 'Upcoming'
                                 }
                             />
-
-                            <Divider />
                         </>
                     ) : null}
 
@@ -757,6 +930,61 @@ const BookingDetails = ({route}) => {
                             />
                         </>
                     ) : null}
+
+                    {
+                        !completed &&
+                        jobIsToday &&
+                        !hasStarted ? (
+                            <>
+                                <Divider />
+                                <View style={styles.fixBox}>
+                                    <AppButton
+                                        title={
+                                            locationLoading
+                                                ? 'Checking Location'
+                                                : isNearJob
+                                                    ? 'Start Job'
+                                                    : 'Too Far Away'
+                                        }
+                                        onPress={handleStartJob}
+                                        loading={
+                                            clockAction === 'start' ||
+                                            locationLoading
+                                        }
+                                        disabled={
+                                            Boolean(clockAction) ||
+                                            !canStartJob
+                                        }
+                                        style={styles.clockButton}
+                                        textStyle={styles.clockButtonText}
+                                    />
+                                </View>
+                            </>
+
+                        ) : null
+                    }
+                    {
+                        !completed &&
+                        jobIsToday &&
+                        hasStarted &&
+                        !hasCompleted ? (
+                            <>
+                                <Divider />
+                                <View style={styles.fixBox}>
+                                    <AppButton
+                                        title="Finish Job"
+                                        onPress={handleFinishJob}
+                                        loading={clockAction === 'finish'}
+                                        disabled={Boolean(clockAction)}
+                                        style={styles.clockButton}
+                                        textStyle={styles.clockButtonText}
+                                    />
+                                </View>
+                            </>
+
+                        ) : null
+                    }
+
                 </View>
             </ScrollView>
 
@@ -1206,11 +1434,11 @@ const styles = StyleSheet.create({
         borderRadius: s(6),
         backgroundColor: AppColors.primary,
     },
+    fixBox:{
+        paddingHorizontal: s(10)
+    },
     clockButton: {
-        minWidth: s(105),
-        height: s(36),
-        marginTop: s(7),
-        paddingHorizontal: s(12),
+        height: s(40),
         borderRadius: s(7),
         alignSelf: 'flex-start',
     },
