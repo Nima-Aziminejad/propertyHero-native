@@ -245,6 +245,35 @@ export const api = {
         );
         return data?.data ?? data;
     },
+    providerStartJob: async ({jobId, signal = undefined,}) => {
+        if (!jobId) {
+            throw new Error('A job ID is required.');
+        }
+        const data = await request(
+            `/provider/jobs/${encodeURIComponent(jobId)}/start`,
+            {
+                method: 'POST',
+                body: JSON.stringify({}),
+                signal,
+            }
+        );
+        return data?.data ?? data;
+    },
+
+    providerFinishJob: async ({jobId, signal = undefined,}) => {
+        if (!jobId) {
+            throw new Error('A job ID is required.');
+        }
+        const data = await request(
+            `/provider/jobs/${encodeURIComponent(jobId)}/finish`,
+            {
+                method: 'POST',
+                body: JSON.stringify({}),
+                signal,
+            }
+        );
+        return data?.data ?? data;
+    },
 
     logout: async () => {
         try {

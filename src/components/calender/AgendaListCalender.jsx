@@ -31,8 +31,9 @@ import {AppColors} from '../../styles/colors';
 import AppText from '../texts/AppText';
 import {formatPrettyDate} from '../../utils/dateUtils';
 
-const UPCOMING_COLOR = '#2F6BFF';
-const COMPLETED_COLOR = '#FFB800';
+const UPCOMING_COLOR = AppColors.blue;
+const COMPLETED_COLOR = AppColors.yellow;
+const INCOMPLETE_COLOR = AppColors.red;
 
 const pad2 = (number) => (
     Number(number) < 10
@@ -117,22 +118,25 @@ const buildMarkedDates = (
             continue;
         }
 
-        const isCompleted =
-            String(job?.status).toLowerCase() ===
-            'completed';
+        const status = String(
+            job?.status || 'upcoming'
+        ).toLowerCase();
 
         if (!countsByDate[dateKey]) {
             countsByDate[dateKey] = {
                 upcoming: 0,
                 completed: 0,
+                incomplete: 0,
             };
         }
 
-        const statusKey = isCompleted
-            ? 'completed'
-            : 'upcoming';
-
-        countsByDate[dateKey][statusKey] += 1;
+        if (status === 'completed') {
+            countsByDate[dateKey].completed += 1;
+        } else if (status === 'incomplete') {
+            countsByDate[dateKey].incomplete += 1;
+        } else {
+            countsByDate[dateKey].upcoming += 1;
+        }
     }
 
     const marked = {};
@@ -140,9 +144,12 @@ const buildMarkedDates = (
     for (
         const [
             date,
-            {upcoming, completed},
-        ]
-        of Object.entries(countsByDate)
+            {
+                upcoming,
+                completed,
+                incomplete,
+            },
+        ] of Object.entries(countsByDate)
         ) {
         marked[date] = {
             dots: [
@@ -155,6 +162,11 @@ const buildMarkedDates = (
                     completed,
                     COMPLETED_COLOR,
                     `${date}-completed-`
+                ),
+                ...makeDots(
+                    incomplete,
+                    INCOMPLETE_COLOR,
+                    `${date}-incomplete-`
                 ),
             ],
             selected: selected === date,

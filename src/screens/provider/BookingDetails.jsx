@@ -22,7 +22,8 @@ import {
 
 import * as ImagePicker from 'expo-image-picker';
 import {s} from 'react-native-size-matters';
-
+import { showMessage } from 'react-native-flash-message';
+import Modal from 'react-native-modal';
 import {api} from '../../api/client';
 import {AppActionSheet} from '../../components/modals';
 import AppText from '../../components/texts/AppText';
@@ -52,6 +53,52 @@ const displayValue = (value) => {
 
     return '—';
 };
+const getTodayYMD = () => {
+    const date = new Date();
+    const year = date.getFullYear();
+    const month = String(
+        date.getMonth() + 1
+    ).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+};
+
+const normalizeStatus = (status) => {
+    return String(status || '').trim().toLowerCase();
+};
+
+const isCompletedStatus = (status) => {
+    return [
+        'completed',
+        'done',
+        'finished',
+    ].includes(normalizeStatus(status));
+};
+
+const getRequestErrorMessage = (requestError, fallbackMessage) => {
+    const errors = requestError?.errors;
+
+    if (errors && typeof errors === 'object') {
+        for (const messages of Object.values(errors)) {
+            if (
+                Array.isArray(messages) &&
+                messages.length > 0
+            ) {
+                return messages[0];
+            }
+
+            if (typeof messages === 'string') {
+                return messages;
+            }
+        }
+    }
+
+    return (
+        requestError?.data?.message ||
+        requestError?.message ||
+        fallbackMessage
+    );
+};
 
 const BookingDetails = ({route}) => {
     const jobId = route.params?.jobId;
@@ -59,11 +106,9 @@ const BookingDetails = ({route}) => {
     const [booking, setBooking] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
-
-    const [
-        showMediaModal,
-        setShowMediaModal,
-    ] = useState(false);
+    const [clockAction, setClockAction] = useState(null);
+    const [showFinishModal, setShowFinishModal] = useState(false);
+    const [showMediaModal, setShowMediaModal] = useState(false);
 
     const [media, setMedia] = useState([]);
 
@@ -285,6 +330,75 @@ const BookingDetails = ({route}) => {
 
         await Linking.openURL(url);
     };
+    const handleStartJob = useCallback(async () => {
+        if (!jobId || clockAction) {return;}
+        setClockAction('start');
+        try {const result = await api.providerStartJob({jobId,});
+            setBooking(result);
+            showMessage({
+                message: 'Job started: Your clock-in time has been recorded.',
+                type: 'success',
+            });
+        } catch (requestError) {
+            console.error(
+                'Failed to start job:',
+                requestError?.data ||
+                requestError?.message ||
+                requestError
+            );
+
+            showMessage({
+                message: getRequestErrorMessage(
+                    requestError,
+                    'Unable to start this job.'
+                ),
+                type: 'danger',
+            });
+        } finally {
+            setClockAction(null);
+        }
+    }, [jobId, clockAction,]);
+    const completeJob = useCallback(async () => {
+        if (!jobId || clockAction) {
+            return;
+        }
+        setShowFinishModal(false);
+        setClockAction('finish');
+        try {
+            const result = await api.providerFinishJob({
+                jobId,
+            });
+
+            setBooking(result);
+            showMessage({
+                message: 'Job completed: The completion time has been recorded.',
+                type: 'success',
+            });
+        } catch (requestError) {
+            console.error(
+                'Failed to finish job:',
+                requestError?.data ||
+                requestError?.message ||
+                requestError
+            );
+            showMessage({
+                message: getRequestErrorMessage(
+                    requestError,
+                    'Unable to finish this job.'
+                ),
+                type: 'danger',
+            });
+        } finally {
+            setClockAction(null);
+        }
+    }, [jobId, clockAction,]);
+
+    const handleFinishJob = useCallback(() => {
+        if (clockAction) {
+            return;
+        }
+        setShowFinishModal(true);
+    }, [clockAction]);
 
     if (loading) {
         return (
@@ -323,6 +437,12 @@ const BookingDetails = ({route}) => {
             </View>
         );
     }
+
+    const completed = isCompletedStatus(booking.status);
+    const jobIsToday = booking.schedule?.date === getTodayYMD();
+    const hasStarted = Boolean(booking.clock?.started_at);
+    const hasCompleted = Boolean(booking.clock?.completed_at);
+    const showClockSection = completed || jobIsToday;
 
     return (
         <View style={styles.container}>
@@ -548,39 +668,82 @@ const BookingDetails = ({route}) => {
                         }
                     />
 
-                    <Divider />
+                    {showClockSection ? (
+                        <>
+                            <Divider />
+                            <SectionTitle title="Clock in log" />
 
-                    <SectionTitle title="Clock in log" />
+                            <InfoRowTwo
+                                label="Clocked in"
+                                value={
+                                    booking.clock?.started_at
+                                        ?.formatted_datetime
+                                }
+                                extra={
+                                    !completed &&
+                                    jobIsToday &&
+                                    !hasStarted ? (
+                                        <AppButton
+                                            title="Start Job"
+                                            onPress={handleStartJob}
+                                            loading={clockAction === 'start'}
+                                            disabled={Boolean(clockAction)}
+                                            fullWidth={false}
+                                            style={styles.clockButton}
+                                            textStyle={styles.clockButtonText}
+                                        />
+                                    ) : null
+                                }
+                            />
 
-                    <InfoRow
-                        label="On the way"
-                        value={
-                            booking.clock?.traveling
-                                ? 'Yes'
-                                : 'Not reported'
-                        }
-                    />
+                            <InfoRowTwo
+                                label="Completed"
+                                value={
+                                    booking.clock?.completed_at
+                                        ?.formatted_datetime
+                                }
+                                extra={
+                                    !completed &&
+                                    jobIsToday &&
+                                    hasStarted &&
+                                    !hasCompleted ? (
+                                        <AppButton
+                                            title="Finish Job"
+                                            onPress={handleFinishJob}
+                                            loading={clockAction === 'finish'}
+                                            disabled={Boolean(clockAction)}
+                                            fullWidth={false}
+                                            style={styles.clockButton}
+                                            textStyle={styles.clockButtonText}
+                                        />
+                                    ) : null
+                                }
+                            />
 
-                    <InfoRow
-                        label="Clocked in"
-                        value={
-                            booking.clock?.started_at
-                                ?.formatted_datetime
-                        }
-                    />
+                            {completed ? (
+                                <InfoRow
+                                    label="Time reported"
+                                    value={
+                                        booking.clock?.reported_time
+                                    }
+                                />
+                            ) : null}
 
-                    <InfoRow
-                        label="Completed"
-                        value={
-                            booking.clock?.completed_at
-                                ?.formatted_datetime
-                        }
-                    />
+                            <InfoRow
+                                label="Status"
+                                value={
+                                    completed
+                                        ? 'Completed'
+                                        : hasStarted
+                                            ? 'In progress'
+                                            : 'Upcoming'
+                                }
+                            />
 
-                    <InfoRow
-                        label="Status"
-                        value={booking.status}
-                    />
+                            <Divider />
+                        </>
+                    ) : null}
+
 
                     {booking.notes ? (
                         <>
@@ -654,6 +817,77 @@ const BookingDetails = ({route}) => {
                     },
                 ]}
             />
+            <Modal
+                isVisible={showFinishModal}
+                onBackdropPress={() => {
+                    if (!clockAction) {
+                        setShowFinishModal(false);
+                    }
+                }}
+                onBackButtonPress={() => {
+                    if (!clockAction) {
+                        setShowFinishModal(false);
+                    }
+                }}
+                useNativeDriver
+                hideModalContentWhileAnimating
+            >
+                <View style={styles.finishModal}>
+                    <View style={styles.finishModalIcon}>
+                        <Ionicons
+                            name="checkmark-circle-outline"
+                            size={s(42)}
+                            color={AppColors.primary}
+                        />
+                    </View>
+
+                    <AppText
+                        variant="bold"
+                        style={styles.finishModalTitle}
+                    >
+                        Finish job?
+                    </AppText>
+
+                    <AppText
+                        variant="medium"
+                        style={styles.finishModalMessage}
+                    >
+                        Are you sure you have completed this job?
+                        Your completion time will be recorded.
+                    </AppText>
+
+                    <View style={styles.finishModalActions}>
+                        <AppButton
+                            title="Cancel"
+                            onPress={() =>
+                                setShowFinishModal(false)
+                            }
+                            disabled={Boolean(clockAction)}
+                            outline
+                            fullWidth={false}
+                            style={styles.finishModalButton}
+                            textStyle={
+                                styles.finishModalButtonText
+                            }
+                        />
+
+                        <AppButton
+                            title="Finish Job"
+                            onPress={completeJob}
+                            loading={clockAction === 'finish'}
+                            disabled={
+                                Boolean(clockAction) &&
+                                clockAction !== 'finish'
+                            }
+                            fullWidth={false}
+                            style={styles.finishModalButton}
+                            textStyle={
+                                styles.finishModalButtonText
+                            }
+                        />
+                    </View>
+                </View>
+            </Modal>
         </View>
     );
 };
@@ -700,7 +934,6 @@ const InfoRow = ({
         >
             {label}
         </AppText>
-
         <View style={styles.infoValueWrapper}>
             {avatar ? (
                 <View style={styles.assignedRow}>
@@ -722,6 +955,52 @@ const InfoRow = ({
 
             {extra}
         </View>
+
+    </View>
+);
+const InfoRowTwo = ({
+                     label,
+                     value,
+                     extra,
+                     avatar,
+                 }) => (
+    <View style={styles.infoRow}>
+        <AppText
+            variant="bold"
+            style={styles.infoLabel}
+        >
+            {label}
+        </AppText>
+        <View style={styles.infoValueWrapper}>
+            {
+                extra ? (
+                    <>
+                        {extra}
+                    </>
+                ) : (
+                    <>
+                        {avatar ? (
+                            <View style={styles.assignedRow}>
+                                <AppText
+                                    variant="bold"
+                                    style={styles.infoValue}
+                                >
+                                    {displayValue(value)}
+                                </AppText>
+                            </View>
+                        ) : (
+                            <AppText
+                                variant="medium"
+                                style={styles.infoValue}
+                            >
+                                {displayValue(value)}
+                            </AppText>
+                        )}
+                    </>
+                )
+            }
+        </View>
+
     </View>
 );
 
@@ -926,5 +1205,68 @@ const styles = StyleSheet.create({
     retryButton: {
         borderRadius: s(6),
         backgroundColor: AppColors.primary,
+    },
+    clockButton: {
+        minWidth: s(105),
+        height: s(36),
+        marginTop: s(7),
+        paddingHorizontal: s(12),
+        borderRadius: s(7),
+        alignSelf: 'flex-start',
+    },
+
+    clockButtonText: {
+        fontSize: s(13),
+    },
+
+    finishModal: {
+        backgroundColor: AppColors.white,
+        borderRadius: s(16),
+        paddingHorizontal: s(20),
+        paddingVertical: s(22),
+        alignItems: 'center',
+    },
+
+    finishModalIcon: {
+        width: s(62),
+        height: s(62),
+        borderRadius: s(31),
+        backgroundColor: AppColors.lightGray,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginBottom: s(14),
+    },
+
+    finishModalTitle: {
+        fontSize: s(18),
+        color: AppColors.second,
+        textAlign: 'center',
+    },
+
+    finishModalMessage: {
+        marginTop: s(9),
+        fontSize: s(14),
+        lineHeight: s(20),
+        color: AppColors.medGray,
+        textAlign: 'center',
+    },
+
+    finishModalActions: {
+        width: '100%',
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        gap: s(10),
+        marginTop: s(22),
+    },
+
+    finishModalButton: {
+        flex: 1,
+        height: s(40),
+        paddingHorizontal: s(8),
+        borderRadius: s(8),
+    },
+
+    finishModalButtonText: {
+        fontSize: s(13),
     },
 });

@@ -687,10 +687,6 @@ const DashboardScreen = () => {
                 {activeMode === 'calendar' ? (
                     <>
                         <View style={styles.box}>
-                            <AppText variant="bold">
-                                Bookings:
-                            </AppText>
-
                             <View style={styles.circle}>
                                 <View style={styles.blueCircle} />
 
@@ -704,6 +700,13 @@ const DashboardScreen = () => {
 
                                 <AppText variant="medium">
                                     Completed
+                                </AppText>
+                            </View>
+                            <View style={styles.circle}>
+                                <View style={styles.redCircle} />
+
+                                <AppText variant="medium">
+                                    Incomplete
                                 </AppText>
                             </View>
                         </View>
@@ -721,7 +724,7 @@ const DashboardScreen = () => {
                 ) : (
                     <View style={styles.listContainer}>
                         <View style={styles.listTitleRow}>
-                            <View>
+                            <View style={styles.todayStyle}>
                                 <AppText
                                     variant="bold"
                                     style={styles.listTitle}
@@ -842,7 +845,7 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         justifyContent: 'center',
         alignItems: 'center',
-        columnGap: s(3),
+        columnGap: s(2),
     },
 
     yellowCircle: {
@@ -857,6 +860,12 @@ const styles = StyleSheet.create({
         height: s(10),
         borderRadius: s(5),
         backgroundColor: AppColors.blue,
+    },
+    redCircle: {
+        width: s(10),
+        height: s(10),
+        borderRadius: s(5),
+        backgroundColor: AppColors.red,
     },
 
     errorBox: {
@@ -888,6 +897,12 @@ const styles = StyleSheet.create({
         justifyContent: 'space-between',
         alignItems: 'center',
         marginBottom: s(12),
+    },
+    todayStyle:{
+        flex: 1,
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center'
     },
 
     listTitle: {
@@ -985,7 +1000,7 @@ const styles = StyleSheet.create({
 
     emptyText: {
         color: AppColors.second,
-        fontSize: s(13),
+        fontSize: s(15),
     },
 
     containerTwo: {
