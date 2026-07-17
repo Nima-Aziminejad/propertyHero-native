@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 import ProviderHome from '../screens/provider/ProviderHome';
 import BookingDetails from '../screens/provider/BookingDetails';
+import JobMediaReview from '../screens/provider/JobMediaReview';
 import { AppColors } from '../styles/colors';
 import { s } from 'react-native-size-matters';
 
@@ -67,6 +68,14 @@ const ProviderStack = ({ navigation }) => {
                 component={withRoundedScreen(BookingDetails)}
                 options={{
                     title: 'Booking Details',
+                    headerBackTitleVisible: false,
+                }}
+            />
+            <Stack.Screen
+                name="JobMediaReview"
+                component={withRoundedScreen(JobMediaReview)}
+                options={{
+                    title: 'Job Media',
                     headerBackTitleVisible: false,
                 }}
             />

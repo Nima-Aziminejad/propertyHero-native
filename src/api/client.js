@@ -1,3 +1,6 @@
+import {fetch} from 'expo/fetch';
+import {File} from 'expo-file-system';
+import { validateProviderLocation } from '../utils/location';
 const API_BASE_URL = (
     process.env.EXPO_PUBLIC_API_BASE_URL ||
     'http://10.0.2.2:8080/api/v1'
@@ -45,37 +48,43 @@ const getFirstValidationMessage = (errors) => {
 };
 
 const request = async (path, options = {}) => {
-    const isFormData =
-        typeof FormData !== 'undefined' &&
-        options.body instanceof FormData;
+    const {
+        isMultipart = false,
+        headers: customHeaders = {},
+        ...fetchOptions
+    } = options;
 
     const headers = {
         Accept: 'application/json',
-        ...(isFormData
-            ? {}
-            : {
+
+        ...(!isMultipart
+            ? {
                 'Content-Type': 'application/json',
-            }),
-        ...(options.headers || {}),
+            }
+            : {}),
+
+        ...customHeaders,
     };
 
     if (authToken) {
         headers.Authorization = `Bearer ${authToken}`;
     }
 
+    const url = `${API_BASE_URL}${path}`;
+
     let response;
 
     try {
-        response = await fetch(
-            `${API_BASE_URL}${path}`,
-            {
-                ...options,
-                headers,
-            }
-        );
+        response = await fetch(url, {
+            ...fetchOptions,
+            headers,
+        });
     } catch (cause) {
+
         if (cause?.name === 'AbortError') {
-            const error = new Error('Request was cancelled.');
+            const error = new Error(
+                'Request was cancelled.'
+            );
 
             error.code = 'REQUEST_ABORTED';
             error.cause = cause;
@@ -84,6 +93,7 @@ const request = async (path, options = {}) => {
         }
 
         const error = new Error(
+            cause?.message ||
             'Unable to connect to the server. Check your API URL and network connection.'
         );
 
@@ -108,9 +118,10 @@ const request = async (path, options = {}) => {
     }
 
     if (!response.ok) {
-        const validationMessage = getFirstValidationMessage(
-            data?.errors
-        );
+        const validationMessage =
+            getFirstValidationMessage(
+                data?.errors
+            );
 
         const error = new Error(
             validationMessage ||
@@ -123,9 +134,11 @@ const request = async (path, options = {}) => {
 
         error.code =
             data?.code ||
-            (response.status === 422
-                ? 'VALIDATION_ERROR'
-                : 'REQUEST_ERROR');
+            (
+                response.status === 422
+                    ? 'VALIDATION_ERROR'
+                    : 'REQUEST_ERROR'
+            );
 
         error.errors = data?.errors || null;
         error.data = data;
@@ -181,7 +194,6 @@ export const api = {
 
         return session;
     },
-
     me: async () => {
         const data = await request('/auth/me', {
             method: 'GET',
@@ -250,14 +262,11 @@ export const api = {
             throw new Error('A job ID is required.');
         }
 
-        if (
-            !Number.isFinite(latitude) ||
-            !Number.isFinite(longitude)
-        ) {
-            throw new Error(
-                'A valid provider location is required.'
-            );
-        }
+        validateProviderLocation({
+            latitude,
+            longitude,
+            accuracy,
+        });
 
         const data = await request(
             `/provider/jobs/${encodeURIComponent(jobId)}/start`,
@@ -274,22 +283,162 @@ export const api = {
 
         return data?.data ?? data;
     },
-
-    providerFinishJob: async ({jobId, signal = undefined,}) => {
+    providerPauseJob: async ({jobId, signal = undefined,}) => {
         if (!jobId) {
             throw new Error('A job ID is required.');
         }
+
         const data = await request(
-            `/provider/jobs/${encodeURIComponent(jobId)}/finish`,
+            `/provider/jobs/${encodeURIComponent(jobId)}/pause`,
             {
                 method: 'POST',
                 body: JSON.stringify({}),
                 signal,
             }
         );
+
+        return data?.data ?? data;
+    },
+    providerResumeJob: async ({jobId, latitude, longitude, accuracy, signal = undefined,}) => {
+        if (!jobId) {
+            throw new Error('A job ID is required.');
+        }
+
+        validateProviderLocation({
+            latitude,
+            longitude,
+            accuracy,
+        });
+
+        const data = await request(
+            `/provider/jobs/${encodeURIComponent(jobId)}/resume`,
+            {
+                method: 'POST',
+                body: JSON.stringify({
+                    latitude,
+                    longitude,
+                    accuracy,
+                }),
+                signal,
+            }
+        );
+
         return data?.data ?? data;
     },
 
+    providerFinishJob: async ({jobId, latitude, longitude, accuracy, signal = undefined,}) => {
+        if (!jobId) {
+            throw new Error('A job ID is required.');
+        }
+
+        validateProviderLocation({
+            latitude,
+            longitude,
+            accuracy,
+        });
+
+        const data = await request(
+            `/provider/jobs/${encodeURIComponent(jobId)}/finish`,
+            {
+                method: 'POST',
+                body: JSON.stringify({
+                    latitude,
+                    longitude,
+                    accuracy,
+                }),
+                signal,
+            }
+        );
+
+        return data?.data ?? data;
+    },
+    providerJobLocation: async ({jobId, latitude, longitude, accuracy, signal = undefined,}) => {
+        if (!jobId) {
+            throw new Error('A job ID is required.');
+        }
+
+        validateProviderLocation({
+            latitude,
+            longitude,
+            accuracy,
+        });
+
+        return request(
+            `/provider/jobs/${encodeURIComponent(jobId)}/location`,
+            {
+                method: 'POST',
+                body: JSON.stringify({
+                    latitude,
+                    longitude,
+                    accuracy,
+                }),
+                signal,
+            }
+        );
+    },
+    uploadJobMedia: async ({
+                               jobId,
+                               image,
+                               mediaType = 'job',
+                               signal = undefined,
+                           }) => {
+        if (!jobId) {
+            throw new Error('A job ID is required.');
+        }
+
+        if (!image?.uri) {
+            throw new Error('A valid image is required.');
+        }
+
+        const extension =
+            image.fileName
+                ?.split('.')
+                .pop()
+                ?.toLowerCase() ||
+            image.uri
+                .split('.')
+                .pop()
+                ?.split('?')[0]
+                ?.toLowerCase() ||
+            'jpg';
+
+        const fileName =
+            image.fileName ||
+            `job-${jobId}-${Date.now()}.${extension}`;
+
+        const imageFile = new File(image.uri);
+
+        if (!imageFile.exists) {
+            throw new Error(
+                'The selected image file does not exist.'
+            );
+        }
+
+        const formData = new FormData();
+
+        formData.append(
+            'image',
+            imageFile,
+            fileName
+        );
+
+        formData.append(
+            'media_type',
+            String(mediaType)
+        );
+
+        const data = await request(
+            `/provider/jobs/${encodeURIComponent(jobId)}/media`,
+            {
+                method: 'POST',
+                body: formData,
+                signal,
+                isMultipart: true,
+            }
+        );
+
+        return data?.data ?? data;
+    },
     logout: async () => {
         try {
             return await request('/auth/logout', {
@@ -299,7 +448,6 @@ export const api = {
             setApiToken(null);
         }
     },
-
     logoutAll: async () => {
         try {
             return await request('/auth/logout-all', {
