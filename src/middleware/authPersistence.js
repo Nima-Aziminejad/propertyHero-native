@@ -9,7 +9,7 @@ import {
 
 import {
     setApiToken,
-} from '../api/client';
+} from '../api';
 
 import {
     secureStorage,
@@ -19,28 +19,39 @@ const authPersistence =
     () => (next) => async (action) => {
         const result = next(action);
 
-        if (setSession.match(action)) {
-            const session = action.payload || null;
+        try {
+            if (setSession.match(action)) {
+                const session =
+                    action.payload || null;
 
-            setApiToken(session?.token || null);
+                const token =
+                    session?.token || null;
 
-            if (session?.token) {
-                await secureStorage.setItem(
-                    AUTH_SESSION_KEY,
-                    JSON.stringify(session)
-                );
-            } else {
+                setApiToken(token);
+
+                if (token) {
+                    await secureStorage.setItem(
+                        AUTH_SESSION_KEY,
+                        JSON.stringify(session)
+                    );
+                } else {
+                    await secureStorage.removeItem(
+                        AUTH_SESSION_KEY
+                    );
+                }
+            }
+
+            if (logout.match(action)) {
+                setApiToken(null);
+
                 await secureStorage.removeItem(
                     AUTH_SESSION_KEY
                 );
             }
-        }
-
-        if (logout.match(action)) {
-            setApiToken(null);
-
-            await secureStorage.removeItem(
-                AUTH_SESSION_KEY
+        } catch (error) {
+            console.error(
+                'Failed to persist authentication session:',
+                error
             );
         }
 

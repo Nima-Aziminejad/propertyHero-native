@@ -10,7 +10,7 @@ import {
 
 import {
     setApiToken,
-} from '../api/client';
+} from '../api';
 
 import {
     secureStorage,

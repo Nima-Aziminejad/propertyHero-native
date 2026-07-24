@@ -4,7 +4,7 @@ import {
     useState,
 } from 'react';
 import {showMessage} from 'react-native-flash-message';
-import {api} from '../api/client';
+import {providerApi} from "../api";
 import {
     getRequestErrorMessage,
 } from '../utils/providerJobUtils';
@@ -79,7 +79,7 @@ const useProviderJobDetails = (jobId) => {
             setError(null);
 
             try {
-                const result = await api.providerJob({
+                const result = await providerApi.job({
                     jobId,
                     signal,
                 });
@@ -199,7 +199,7 @@ const useProviderJobDetails = (jobId) => {
                 action: 'start',
                 providerLocation,
                 requestAction:
-                api.providerStartJob,
+                providerApi.startJob,
                 successMessage:
                     'Job started. Your clock-in time and location were recorded.',
                 fallbackMessage:
@@ -218,7 +218,7 @@ const useProviderJobDetails = (jobId) => {
 
         try {
             const result =
-                await api.providerPauseJob({
+                await providerApi.pauseJob({
                     jobId,
                 });
 
@@ -259,7 +259,7 @@ const useProviderJobDetails = (jobId) => {
                 action: 'resume',
                 providerLocation,
                 requestAction:
-                api.providerResumeJob,
+                providerApi.resumeJob,
                 successMessage:
                     'Job resumed.',
                 fallbackMessage:
@@ -275,7 +275,7 @@ const useProviderJobDetails = (jobId) => {
                 action: 'finish',
                 providerLocation,
                 requestAction:
-                api.providerFinishJob,
+                providerApi.finishJob,
                 successMessage:
                     'Job completed. The completion time and location were recorded.',
                 fallbackMessage:
@@ -286,10 +286,23 @@ const useProviderJobDetails = (jobId) => {
     );
 
     const updateBooking = useCallback(
-        (updatedBooking) => {
-            if (updatedBooking) {
-                setBooking(updatedBooking);
-            }
+        (bookingOrUpdater) => {
+            setBooking((currentBooking) => {
+                if (
+                    typeof bookingOrUpdater ===
+                    'function'
+                ) {
+                    return bookingOrUpdater(
+                        currentBooking
+                    );
+                }
+
+                if (!bookingOrUpdater) {
+                    return currentBooking;
+                }
+
+                return bookingOrUpdater;
+            });
         },
         []
     );

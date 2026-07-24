@@ -1,9 +1,16 @@
 import React from 'react';
 import {View} from 'react-native';
+
 import AppButton from '../buttons/AppButton';
-import {Divider} from './BookingDetailParts';
-import {styles} from '../../styles/bookingDetailsStyles';
-import {AppColors} from '../../styles/colors';
+import AppText from '../texts/AppText';
+
+import {
+    Divider,
+} from './BookingDetailParts';
+
+import {
+    styles,
+} from '../../styles/bookingDetailsStyles';
 
 const WORK_STATUS_NOT_STARTED = 'not-started';
 const WORK_STATUS_IN_PROGRESS = 'in-progress';
@@ -14,11 +21,16 @@ const JobActionSection = ({
                               completed,
                               jobIsToday,
                               workStatus,
+                              canManageJob,
+                              isTeamJob,
+                              isLeader,
                               locationLoading,
                               isNearJobForStart,
                               isNearJobForResume,
                               canStartJob,
+                              canPauseJob,
                               canResumeJob,
+                              canFinishJob,
                               clockAction,
                               onStartJob,
                               onPauseJob,
@@ -31,6 +43,31 @@ const JobActionSection = ({
         workStatus === WORK_STATUS_COMPLETED
     ) {
         return null;
+    }
+
+    if (!canManageJob) {
+        return (
+            <>
+                <Divider />
+
+                <View
+                    style={
+                        styles.jobPermissionBox
+                    }
+                >
+                    <AppText
+                        variant="medium"
+                        style={
+                            styles.jobPermissionText
+                        }
+                    >
+                        {isTeamJob && !isLeader
+                            ? 'Only the team leader can manage job.'
+                            : 'You do not have permission to manage this job.'}
+                    </AppText>
+                </View>
+            </>
+        );
     }
 
     if (
@@ -58,7 +95,9 @@ const JobActionSection = ({
                             Boolean(clockAction) ||
                             !canStartJob
                         }
-                        style={styles.clockButton}
+                        style={
+                            styles.clockButton
+                        }
                         textStyle={
                             styles.clockButtonText
                         }
@@ -85,13 +124,11 @@ const JobActionSection = ({
                             clockAction === 'pause'
                         }
                         disabled={
-                            Boolean(clockAction)
+                            Boolean(clockAction) ||
+                            !canPauseJob
                         }
                         fullWidth={false}
                         outline
-                        backgroundColor={
-                            AppColors.primary
-                        }
                         style={
                             styles.jobActionButton
                         }
@@ -108,6 +145,7 @@ const JobActionSection = ({
                         }
                         disabled={
                             Boolean(clockAction) ||
+                            !canFinishJob ||
                             locationLoading
                         }
                         fullWidth={false}
@@ -148,7 +186,9 @@ const JobActionSection = ({
                             Boolean(clockAction) ||
                             !canResumeJob
                         }
-                        style={styles.clockButton}
+                        style={
+                            styles.clockButton
+                        }
                         textStyle={
                             styles.clockButtonText
                         }

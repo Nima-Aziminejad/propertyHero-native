@@ -19,7 +19,7 @@ import {
     logout,
 } from '../store/reducers/authSlice';
 
-import { api } from '../api/client';
+import {authApi} from "../api";
 import { AppColors } from '../styles/colors';
 import { IMAGES } from '../constants/image-paths';
 import { sharedPaddingHorizontal } from '../styles/sharedStyles';
@@ -106,7 +106,7 @@ export default function CustomDrawerContent(props) {
         setIsLoggingOut(true);
 
         try {
-            await api.logout();
+            await authApi.logout();
         } catch (error) {
             /*
              * The local session must still be removed when:

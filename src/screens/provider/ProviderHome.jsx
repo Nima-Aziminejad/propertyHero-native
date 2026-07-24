@@ -42,7 +42,7 @@ import {
 import {AppColors} from '../../styles/colors';
 import AppText from '../../components/texts/AppText';
 import AppButton from '../../components/buttons/AppButton';
-import {api} from '../../api/client';
+import {providerApi} from "../../api";
 import {formatPrettyDate} from '../../utils/dateUtils';
 
 const REFRESH_INTERVAL = 21600000;
@@ -349,7 +349,7 @@ const DashboardScreen = () => {
         setMonthLoading(key, true);
 
         try {
-            const result = await api.providerJobs({
+            const result = await providerApi.jobs({
                 year: numericYear,
                 month: numericMonth,
                 signal: controller.signal,
@@ -361,7 +361,6 @@ const DashboardScreen = () => {
             if (latestVersion !== requestVersion) {
                 return;
             }
-
             saveMonthJobs(
                 key,
                 Array.isArray(result?.jobs)

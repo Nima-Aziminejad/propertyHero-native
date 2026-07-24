@@ -12,6 +12,8 @@ import AdminProfile from "../screens/admin/AdminProfile";
 
 import ProviderStack from './ProviderStack';
 import ProviderProfile from "../screens/provider/ProviderProfile";
+import BillingOverview from "../screens/provider/BillingOverview";
+import Notification from "../screens/provider/Notification";
 import ProviderJobs from '../screens/provider/ProviderJobs';
 
 import CustomerHome from '../screens/customer/CustomerHome';
@@ -60,6 +62,8 @@ export default function MainAppDrawer() {
             ? [
                 { label: 'Dashboard', icon: 'grid', routeName: 'ProviderHome' },
                 { label: 'Profile', icon: 'user', routeName: 'ProviderProfile' },
+                { label: 'Billing Overview', icon: 'credit-card', routeName: 'ProviderBillingOverview' },
+                { label: 'Notification', icon: 'bell', routeName: 'ProviderNotification' },
                 { label: 'Jobs', icon: 'briefcase', routeName: 'ProviderJobs' },
             ]
             : isCustomer
@@ -120,6 +124,16 @@ export default function MainAppDrawer() {
                         name="ProviderProfile"
                         component={withRoundedScreen(ProviderProfile)}
                         options={{ title: 'Profile' }}
+                    />
+                    <Drawer.Screen
+                        name="ProviderBillingOverview"
+                        component={withRoundedScreen(BillingOverview)}
+                        options={{ title: 'Billing Overview' }}
+                    />
+                    <Drawer.Screen
+                        name="ProviderNotification"
+                        component={withRoundedScreen(Notification)}
+                        options={{ title: 'Notification' }}
                     />
                     <Drawer.Screen
                         name="ProviderJobs"

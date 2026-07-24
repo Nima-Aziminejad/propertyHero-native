@@ -9,7 +9,7 @@ import { s, vs } from 'react-native-size-matters';
 import { useDispatch, useSelector } from 'react-redux';
 import { logout, selectAuthUser } from '../../store/reducers/authSlice';
 import { getUserRoles } from '../../utils/roles';
-import { api } from '../../api/client';
+import {authApi} from "../../api";
 
 export default function HomeTemplate({ title, subtitle }) {
     const dispatch = useDispatch();
@@ -18,7 +18,7 @@ export default function HomeTemplate({ title, subtitle }) {
 
     const handleLogout = async () => {
         try {
-            await api.logout();
+            await authApi.logout();
         } catch {
             // Local logout should still work if the network request fails.
         } finally {

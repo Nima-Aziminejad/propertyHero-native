@@ -12,17 +12,17 @@ import {Feather} from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import {s} from 'react-native-size-matters';
 import {showMessage} from 'react-native-flash-message';
-
-import {api} from '../../api/client';
+import {providerApi} from "../../api";
 import {AppActionSheet} from '../modals';
 import AppText from '../texts/AppText';
 import {AppColors} from '../../styles/colors';
 import {styles} from '../../styles/bookingDetailsStyles';
 
 const JobMediaActions = ({
-    media,
-    jobId,
-    onUploaded,onReviewMedia
+                             media = [],
+                             jobId,
+                             onUploaded,
+                             onReviewMedia,
 }) => {
     const [visible, setVisible] = useState(false);
     const [uploading, setUploading] = useState(false);
@@ -62,12 +62,24 @@ const JobMediaActions = ({
             setUploading(true);
 
             try {
-                const uploadedMedia =
-                    await api.uploadJobMedia({
+                const uploadResponse =
+                    await providerApi.uploadJobMedia({
                         jobId,
                         image,
                         mediaType: 'job',
                     });
+
+                const uploadedMedia =
+                    uploadResponse?.data ??
+                    uploadResponse;
+
+                if (!uploadedMedia?.id) {
+                    throw new Error(
+                        'The server did not return the uploaded media.'
+                    );
+                }
+
+                onUploaded?.(uploadedMedia);
 
                 showMessage({
                     message:
@@ -76,8 +88,6 @@ const JobMediaActions = ({
                     icon: 'success',
                     duration: 3000,
                 });
-
-                onUploaded?.(uploadedMedia);
             } catch (requestError) {
                 console.error(
                     'Failed to upload job media:',
@@ -216,14 +226,19 @@ const JobMediaActions = ({
         showErrorMessage,
     ]);
 
-    const reviewMedia = useCallback(() => {
-        setVisible(false);
-        onReviewMedia?.(media);
-    }, [
-        media,
-        onReviewMedia,
-    ]);
-    const mediaCount = media?.length ?? 0;
+    const reviewMedia =
+        useCallback(() => {
+            setVisible(false);
+
+            onReviewMedia?.(
+                mediaList
+            );
+        }, [
+            mediaList,
+            onReviewMedia,
+        ]);
+    const mediaList = Array.isArray(media) ? media : [];
+    const mediaCount = mediaList.length;
     const actions = [
         ...(mediaCount > 0
             ? [{

@@ -43,9 +43,9 @@ import {
 import {
     styles,
 } from '../../styles/bookingDetailsStyles';
+import BookingInsightAction from "../../components/bookingDetails/BookingInsightAction";
 
 const WORK_STATUS_NOT_STARTED = 'not-started';
-const WORK_STATUS_IN_PROGRESS = 'in-progress';
 const WORK_STATUS_PAUSED = 'paused';
 const WORK_STATUS_COMPLETED = 'completed';
 
@@ -82,7 +82,7 @@ const BookingDetails = ({route}) => {
                 if (updatedBooking) {
                     updateBooking(updatedBooking);
                 } else {
-                    fetchBooking();
+                    void fetchBooking();
                 }
 
                 setShowPauseModal(false);
@@ -108,6 +108,9 @@ const BookingDetails = ({route}) => {
         workStatus,
         isNearJobForStart,
         isNearJobForResume,
+        isTeamJob,
+        isLeader,
+        canManageJob,
     } = useProviderJobLocation(
         booking,
         {
@@ -136,8 +139,7 @@ const BookingDetails = ({route}) => {
                     ''
                 );
 
-            const url =
-                `tel:${phoneNumber}`;
+            const url = `tel:${phoneNumber}`;
 
             const supported =
                 await Linking.canOpenURL(url);
@@ -191,42 +193,99 @@ const BookingDetails = ({route}) => {
             await Linking.openURL(url);
         }, [booking]);
 
+    const showLeaderOnlyMessage =
+        useCallback((action) => {
+            showMessage({
+                message:
+                    `Only the team leader can ${action} this job.`,
+                type: 'danger',
+            });
+        }, []);
+
     const handleStartJob =
         useCallback(async () => {
-            await startJob(
-                providerLocation
-            );
+            if (!canManageJob) {
+                showLeaderOnlyMessage('start');
+                return;
+            }
+
+            await startJob(providerLocation);
         }, [
+            canManageJob,
             providerLocation,
             startJob,
+            showLeaderOnlyMessage,
         ]);
 
-    const handlePauseJob = useCallback(() => {
-        setShowPauseModal(true);
-    }, []);
+    const handlePauseJob =
+        useCallback(() => {
+            if (!canManageJob) {
+                showLeaderOnlyMessage('pause');
+                return;
+            }
+
+            setShowPauseModal(true);
+        }, [
+            canManageJob,
+            showLeaderOnlyMessage,
+        ]);
 
     const handleConfirmPauseJob =
         useCallback(async () => {
+            if (!canManageJob) {
+                setShowPauseModal(false);
+                showLeaderOnlyMessage('pause');
+                return;
+            }
+
             const pausedSuccessfully =
                 await pauseJob();
 
             if (pausedSuccessfully) {
                 setShowPauseModal(false);
             }
-        }, [pauseJob]);
+        }, [
+            canManageJob,
+            pauseJob,
+            showLeaderOnlyMessage,
+        ]);
 
     const handleResumeJob =
         useCallback(async () => {
-            await resumeJob(
-                providerLocation
-            );
+            if (!canManageJob) {
+                showLeaderOnlyMessage('resume');
+                return;
+            }
+
+            await resumeJob(providerLocation);
         }, [
+            canManageJob,
             providerLocation,
             resumeJob,
+            showLeaderOnlyMessage,
+        ]);
+
+    const handleOpenFinishModal =
+        useCallback(() => {
+            if (!canManageJob) {
+                showLeaderOnlyMessage('finish');
+                return;
+            }
+
+            setShowFinishModal(true);
+        }, [
+            canManageJob,
+            showLeaderOnlyMessage,
         ]);
 
     const handleCompleteJob =
         useCallback(async () => {
+            if (!canManageJob) {
+                setShowFinishModal(false);
+                showLeaderOnlyMessage('finish');
+                return;
+            }
+
             const completedSuccessfully =
                 await finishJob(
                     providerLocation
@@ -236,9 +295,60 @@ const BookingDetails = ({route}) => {
                 setShowFinishModal(false);
             }
         }, [
+            canManageJob,
             finishJob,
             providerLocation,
+            showLeaderOnlyMessage,
         ]);
+
+    const handleMediaUploaded =
+        useCallback(
+            (uploadedMedia) => {
+                if (!uploadedMedia?.id) {
+                    return;
+                }
+
+                updateBooking(
+                    (currentBooking) => {
+                        if (!currentBooking) {
+                            return currentBooking;
+                        }
+
+                        const currentMedia =
+                            Array.isArray(
+                                currentBooking.media
+                            )
+                                ? currentBooking.media
+                                : [];
+
+                        const alreadyExists =
+                            currentMedia.some(
+                                (mediaItem) =>
+                                    String(
+                                        mediaItem.id
+                                    ) ===
+                                    String(
+                                        uploadedMedia.id
+                                    )
+                            );
+
+                        if (alreadyExists) {
+                            return currentBooking;
+                        }
+
+                        return {
+                            ...currentBooking,
+
+                            media: [
+                                uploadedMedia,
+                                ...currentMedia,
+                            ],
+                        };
+                    }
+                );
+            },
+            [updateBooking]
+        );
 
     if (loading) {
         return (
@@ -274,7 +384,7 @@ const BookingDetails = ({route}) => {
                 <AppButton
                     title="Try Again"
                     onPress={() =>
-                        fetchBooking()
+                        void fetchBooking()
                     }
                     style={styles.retryButton}
                 />
@@ -300,21 +410,16 @@ const BookingDetails = ({route}) => {
         isCompletedStatus(
             booking.status
         ) ||
-        workStatus
-        === WORK_STATUS_COMPLETED;
+        workStatus ===
+        WORK_STATUS_COMPLETED;
 
     const jobIsToday =
-        booking.schedule?.date
-        === getTodayYMD();
+        booking.schedule?.date ===
+        getTodayYMD();
 
     const hasStarted =
         Boolean(
             booking.clock?.started_at
-        );
-
-    const hasCompleted =
-        Boolean(
-            booking.clock?.completed_at
         );
 
     const hasLocation =
@@ -335,25 +440,42 @@ const BookingDetails = ({route}) => {
         locationPermission === 'granted';
 
     const canStartJob =
-        booking.clock?.can_start !== false &&
+        canManageJob &&
+        booking.clock?.can_start === true &&
         !completed &&
         jobIsToday &&
-        workStatus
-        === WORK_STATUS_NOT_STARTED &&
+        workStatus ===
+        WORK_STATUS_NOT_STARTED &&
         locationGranted &&
         hasLocation &&
         isNearJobForStart &&
         !locationLoading;
 
+    const canPauseJob =
+        canManageJob &&
+        booking.clock?.can_pause === true &&
+        !completed &&
+        jobIsToday;
+
     const canResumeJob =
-        booking.clock?.can_resume !== false &&
+        canManageJob &&
+        booking.clock?.can_resume === true &&
         !completed &&
         jobIsToday &&
-        workStatus
-        === WORK_STATUS_PAUSED &&
+        workStatus ===
+        WORK_STATUS_PAUSED &&
         locationGranted &&
         hasLocation &&
         isNearJobForResume &&
+        !locationLoading;
+
+    const canFinishJob =
+        canManageJob &&
+        booking.clock?.can_finish === true &&
+        !completed &&
+        jobIsToday &&
+        locationGranted &&
+        hasLocation &&
         !locationLoading;
 
     return (
@@ -422,52 +544,78 @@ const BookingDetails = ({route}) => {
                         completed={completed}
                         jobIsToday={jobIsToday}
                         workStatus={workStatus}
+                        canManageJob={canManageJob}
+                        isTeamJob={isTeamJob}
+                        isLeader={isLeader}
                         locationLoading={locationLoading}
                         isNearJobForStart={isNearJobForStart}
                         isNearJobForResume={isNearJobForResume}
                         canStartJob={canStartJob}
+                        canPauseJob={canPauseJob}
                         canResumeJob={canResumeJob}
+                        canFinishJob={canFinishJob}
                         clockAction={clockAction}
                         onStartJob={handleStartJob}
                         onPauseJob={handlePauseJob}
                         onResumeJob={handleResumeJob}
-                        onFinishJob={() =>
-                            setShowFinishModal(true)
-                        }
+                        onFinishJob={handleOpenFinishModal}
                     />
                 </View>
             </ScrollView>
 
-            <JobMediaActions
-                jobId={jobId}
-                media={booking.media}
-                onReviewMedia={(
-                    mediaList
-                ) =>
-                    navigation.navigate(
-                        'JobMediaReview',
-                        {
-                            media: mediaList,
-                        }
-                    )
-                }
-            />
+            <View
+                style={styles.buttonCard}
+            >
+
+                <BookingInsightAction
+                    jobId={jobId}
+                    bookingInsight={
+                        booking.bookingInsight
+                    }
+                />
+
+                <JobMediaActions
+                    jobId={jobId}
+                    media={booking.media}
+                    onUploaded={
+                        handleMediaUploaded
+                    }
+                    onReviewMedia={(mediaList)=>
+                        navigation.navigate(
+                            'JobMediaReview',
+                            {
+                                media:mediaList,
+                            }
+                        )
+                    }
+                />
+
+            </View>
+
             <PauseJobModal
                 visible={showPauseModal}
-                loading={clockAction === 'pause'}
+                loading={
+                    clockAction === 'pause'
+                }
                 onClose={() =>
                     setShowPauseModal(false)
                 }
-                onConfirm={handleConfirmPauseJob}
+                onConfirm={
+                    handleConfirmPauseJob
+                }
             />
 
             <FinishJobModal
                 visible={showFinishModal}
-                loading={clockAction === 'finish'}
+                loading={
+                    clockAction === 'finish'
+                }
                 onClose={() =>
                     setShowFinishModal(false)
                 }
-                onConfirm={handleCompleteJob}
+                onConfirm={
+                    handleCompleteJob
+                }
             />
         </View>
     );

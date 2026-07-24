@@ -129,7 +129,7 @@ export const styles = StyleSheet.create({
         backgroundColor: '#E1E4E8',
         marginVertical: s(10),
     },
-    mediaButton: {
+    buttonCard:{
         position: 'absolute',
         left: 0,
         right: 0,
@@ -139,8 +139,17 @@ export const styles = StyleSheet.create({
         borderTopWidth: 1,
         borderTopColor: '#EEF0F2',
         alignItems: 'center',
-        justifyContent: 'center',
+        justifyContent: 'space-around',
         paddingBottom: s(36),
+        display: "flex",
+        flexDirection: "row",
+    },
+    mediaButton: {
+        display: "flex",
+        flexDirection: "column",
+        alignItems: 'center',
+        justifyContent: 'center',
+
     },
     mediaText: {
         fontSize: s(13),
@@ -238,5 +247,14 @@ export const styles = StyleSheet.create({
         flex: 1,
         height: s(40),
         borderRadius: s(7),
+    },
+    jobPermissionBox: {
+        paddingHorizontal: s(12),
+        paddingVertical: s(12),
+    },
+
+    jobPermissionText: {
+        textAlign: 'center',
+        color: AppColors.medGray,
     },
 });

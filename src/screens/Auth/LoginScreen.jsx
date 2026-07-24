@@ -23,7 +23,7 @@ import { AppColors } from '../../styles/colors';
 import { IMAGES } from '../../constants/image-paths';
 import { IS_IOS } from '../../constants/constants';
 import {setSession,} from '../../store/reducers/authSlice';
-import { api } from '../../api/client';
+import {authApi} from "../../api";
 
 const loginSchema = yup.object({
     email: yup
@@ -54,7 +54,7 @@ const LoginScreen = () => {
         try {
             setIsSubmitting(true);
 
-            const session = await api.login({
+            const session = await authApi.login({
                 email: formData.email.trim(),
                 password: formData.password,
                 deviceName: `Property Hero ${Platform.OS}`,

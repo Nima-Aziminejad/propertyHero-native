@@ -1,0 +1,142 @@
+import {
+    request,
+    setApiToken,
+} from './client';
+
+const normalizeToken = (token) => {
+    if (!token) {
+        return null;
+    }
+
+    if (typeof token === 'string') {
+        return token;
+    }
+
+    return (
+        token.access_token ||
+        token.token ||
+        token.plainTextToken ||
+        null
+    );
+};
+
+const normalizeLoginResponse = (data) => {
+    return {
+        token: normalizeToken(
+            data?.access_token ||
+            data?.token
+        ),
+
+        tokenType:
+            data?.token_type ||
+            'Bearer',
+
+        expiresAt:
+            data?.expires_at ||
+            null,
+
+        abilities:
+            Array.isArray(data?.abilities)
+                ? data.abilities
+                : [],
+
+        user:
+            data?.user ||
+            null,
+
+        message:
+            data?.message ||
+            null,
+    };
+};
+
+export const authApi = {
+    login: async ({
+                      email,
+                      password,
+                      deviceName,
+                  }) => {
+        const data = await request(
+            '/auth/login',
+            {
+                method: 'POST',
+
+                body: JSON.stringify({
+                    email,
+                    password,
+                    device_name:
+                    deviceName,
+                }),
+            }
+        );
+
+        const session =
+            normalizeLoginResponse(data);
+
+        if (!session.token) {
+            throw new Error(
+                'Login succeeded, but access_token was not returned.'
+            );
+        }
+
+        if (!session.user) {
+            throw new Error(
+                'Login succeeded, but user was not returned.'
+            );
+        }
+
+        setApiToken(
+            session.token
+        );
+
+        return session;
+    },
+
+    me: async () => {
+        const data = await request(
+            '/auth/me',
+            {
+                method: 'GET',
+            }
+        );
+
+        return {
+            user:
+                data?.user ||
+                null,
+
+            abilities:
+                Array.isArray(
+                    data?.abilities
+                )
+                    ? data.abilities
+                    : [],
+        };
+    },
+
+    logout: async () => {
+        try {
+            return await request(
+                '/auth/logout',
+                {
+                    method: 'POST',
+                }
+            );
+        } finally {
+            setApiToken(null);
+        }
+    },
+
+    logoutAll: async () => {
+        try {
+            return await request(
+                '/auth/logout-all',
+                {
+                    method: 'POST',
+                }
+            );
+        } finally {
+            setApiToken(null);
+        }
+    },
+};

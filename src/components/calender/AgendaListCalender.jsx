@@ -16,8 +16,8 @@ import {
 
 import {Ionicons} from '@expo/vector-icons';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import AntDesign from '@expo/vector-icons/AntDesign';
 import EvilIcons from '@expo/vector-icons/EvilIcons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 import {
     ExpandableCalendar,
@@ -270,12 +270,13 @@ const ItemCard = React.memo(function ItemCard({
 
                 <View style={styles.cardBodyItem}>
                     <View style={styles.cardBodyRow}>
-                        <AntDesign
-                            name="info-circle"
-                            size={20}
-                            color="black"
-                        />
-
+                        {
+                            item.type === 'One-time' ? (
+                                <MaterialCommunityIcons name="numeric-1-circle-outline" size={20} />
+                            ) : (
+                                <MaterialCommunityIcons name="repeat" size={20} />
+                            )
+                        }
                         <AppText
                             variant="medium"
                             style={styles.metaText}
@@ -283,13 +284,30 @@ const ItemCard = React.memo(function ItemCard({
                             {item.type || 'Not specified'}
                         </AppText>
                     </View>
+                    <View style={styles.cardBodyItem}>
+                        <View style={styles.cardBodyRow}>
+                            {
+                                item.assignment_type === 'Individual' ? (
+                                    <MaterialCommunityIcons name="account-outline" size={24} />
+                                ) : (
+                                    <MaterialCommunityIcons name="account-group-outline" size={24} />
+                                )
+                            }
+                            <AppText
+                                variant="medium"
+                                style={styles.metaText}
+                            >
+                                {item.assignment_type}
+                            </AppText>
+                        </View>
+                    </View>
                 </View>
 
                 <View style={styles.cardBodyItem}>
-                    <View style={styles.cardBodyRow}>
+                    <View style={styles.cardBodyRowTwo}>
                         <EvilIcons
                             name="location"
-                            size={20}
+                            size={22}
                             color="black"
                         />
 
@@ -302,6 +320,7 @@ const ItemCard = React.memo(function ItemCard({
                         </AppText>
                     </View>
                 </View>
+
             </View>
 
             <View style={styles.footer}>
@@ -423,6 +442,7 @@ const AgendaListCalender = ({
                 address: job.address,
                 status: job.status,
                 raw: job,
+                assignment_type: job.assignment_type
             }));
     }, [
         jobs,
@@ -763,6 +783,13 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         justifyContent: 'flex-start',
         alignItems: 'center',
+        gap: s(2),
+        flexShrink: 1,
+    },
+    cardBodyRowTwo:{
+        flexDirection: 'row',
+        justifyContent: 'flex-start',
+        alignItems: 'flex-start',
         gap: s(2),
         flexShrink: 1,
     },

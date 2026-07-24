@@ -22,6 +22,13 @@
     },
     "plugins": [
       [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#F6490D"
+        }
+      ],
+      [
         "expo-location",
         {
           "locationWhenInUsePermission": "Property Hero uses your location to confirm that you are at the job address before clocking in."
@@ -29,7 +36,8 @@
       ],
       "expo-font",
       "expo-secure-store",
-      "expo-status-bar"
+      "expo-status-bar",
+      "expo-sharing"
     ]
   }
 }
