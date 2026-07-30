@@ -1,5 +1,6 @@
 export {
     request,
+    requestBinary,
     setApiToken,
 } from './client';
 

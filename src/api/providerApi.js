@@ -1,6 +1,6 @@
 import {File} from 'expo-file-system';
 
-import {request} from './client';
+import {request,requestBinary} from './client';
 
 import {
     validateProviderLocation,
@@ -431,5 +431,39 @@ export const providerApi = {
             },
             message: response?.message ?? null,
         };
+    },
+    confirmBillingBatch: async ({
+                                    batchId,
+                                }) => {
+        const response = await request(
+            `/provider/billing-overview/${batchId}/confirm`,
+            {
+                method: 'PATCH',
+            }
+        );
+
+        return {
+            batch: response?.data ?? null,
+            message: response?.message ?? null,
+        };
+    },
+
+    downloadBillingBatch: async ({
+                                     batchId,
+                                     signal = undefined,
+                                 }) => {
+        if (!batchId) {
+            throw new Error(
+                'A payment batch ID is required.'
+            );
+        }
+
+        return requestBinary(
+            `/provider/billing-overview/${encodeURIComponent(batchId)}/download`,
+            {
+                method: 'GET',
+                signal,
+            }
+        );
     },
 };
