@@ -7,15 +7,30 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "au.com.propertyhero.mobile",
+      "buildNumber": "1",
+      "usesAppleSignIn": true,
+      "googleServicesFile": "./GoogleService-Info.plist",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "UIDesignRequiresCompatibility": true
+      }
     },
     "android": {
+      "package": "au.com.propertyhero.mobile",
+      "googleServicesFile": "./google-services.json",
+      "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
-      }
+      },
+      "permissions": [
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -25,19 +40,45 @@
         "expo-notifications",
         {
           "icon": "./assets/notification-icon.png",
-          "color": "#F6490D"
+          "color": "#F6490D",
+          "defaultChannel": "default"
         }
       ],
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Property Hero uses your location to confirm that you are at the job address before clocking in."
+          "locationWhenInUsePermission": "Property Hero uses your location when you start, resume or finish a job to validate and record job activity."
         }
       ],
       "expo-font",
       "expo-secure-store",
       "expo-status-bar",
-      "expo-sharing"
-    ]
+      "expo-sharing",
+      [
+        "@react-native-firebase/app",
+        {
+          "ios": {
+            "disableSPM": true
+          }
+        }
+      ],
+      "@react-native-firebase/auth",
+      "@react-native-google-signin/google-signin",
+      "expo-apple-authentication",
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "useFrameworks": "static"
+          }
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "9a1cd4c9-3783-4ddd-9a63-918c7da7ed58"
+      }
+    },
+    "owner": "nima.aziminejad"
   }
 }

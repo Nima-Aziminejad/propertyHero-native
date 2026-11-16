@@ -1,25 +1,13 @@
 import React from 'react';
-
-import {
-    View,
-    StyleSheet,
-    Image,
-    ScrollView,
-    ActivityIndicator,
-} from 'react-native';
-
+import {View, StyleSheet, Image, ScrollView, ActivityIndicator,} from 'react-native';
 import {s} from 'react-native-size-matters';
 import {Ionicons} from '@expo/vector-icons';
-
-import {
-    sharedPaddingBottom,
-    sharedPaddingHorizontal,
-    sharedPaddingTop,
-} from '../../styles/sharedStyles';
-
+import {sharedPaddingBottom, sharedPaddingHorizontal, sharedPaddingTop,} from '../../styles/sharedStyles';
 import {AppColors} from '../../styles/colors';
 import AppText from '../texts/AppText';
 import Item from './Item';
+import {ProfileMenuRow} from "./ProfileMenuRow";
+import {useNavigation} from "@react-navigation/native";
 
 const capitalizeWords = (text = '') => {
     return String(text)
@@ -46,10 +34,8 @@ const safeValue = (value) => {
     return String(value);
 };
 
-const AppProfile = ({
-                        user,
-                        role = '',
-                    }) => {
+const AppProfile = ({user, role = '',}) => {
+    const navigation = useNavigation();
     if (!user) {
         return (
             <View style={styles.loadingContainer}>
@@ -73,73 +59,113 @@ const AppProfile = ({
         .join(' ');
 
     return (
-        <View style={styles.container}>
+        <View>
             <ScrollView
                 contentContainerStyle={styles.scrollContent}
                 showsVerticalScrollIndicator={false}
             >
-                <View style={styles.box}>
-                    <View style={styles.profileImageBox}>
-                        <View style={styles.profileImageWrapper}>
-                            {user?.photo ? (
-                                <Image
-                                    source={{
-                                        uri: user.photo,
-                                    }}
-                                    style={styles.profileImage}
-                                    resizeMode="cover"
-                                />
-                            ) : (
-                                <Ionicons
-                                    name="person"
-                                    size={s(45)}
-                                    color="#3f5663"
-                                />
-                            )}
+                <View style={styles.container}>
+                    <View style={styles.box}>
+                        <View style={styles.profileImageBox}>
+                            <View style={styles.profileImageWrapper}>
+                                {user?.photo ? (
+                                    <Image
+                                        source={{
+                                            uri: user.photo,
+                                        }}
+                                        style={styles.profileImage}
+                                        resizeMode="cover"
+                                    />
+                                ) : (
+                                    <Ionicons
+                                        name="person"
+                                        size={s(45)}
+                                        color="#3f5663"
+                                    />
+                                )}
+                            </View>
+
+                            <AppText
+                                variant="bold"
+                                style={styles.userName}
+                            >
+                                {fullName || 'User'}
+                            </AppText>
+
+                            <AppText
+                                variant="bold"
+                                style={styles.userRole}
+                            >
+                                {capitalizeWords(role)}
+                            </AppText>
                         </View>
 
-                        <AppText
-                            variant="bold"
-                            style={styles.userName}
-                        >
-                            {fullName || 'User'}
-                        </AppText>
+                        <View style={styles.items}>
+                            <Item
+                                label="Email"
+                                value={safeValue(user?.email)}
+                            />
 
-                        <AppText
-                            variant="bold"
-                            style={styles.userRole}
-                        >
-                            {capitalizeWords(role)}
-                        </AppText>
-                    </View>
+                            <Item
+                                label="Phone"
+                                value={safeValue(user?.phone)}
+                            />
 
-                    <View style={styles.items}>
-                        <Item
-                            label="Email"
-                            value={safeValue(user?.email)}
-                        />
+                            <Item
+                                label="Gender"
+                                value={safeValue(user?.gender)}
+                            />
 
-                        <Item
-                            label="Phone"
-                            value={safeValue(user?.phone)}
-                        />
+                            <Item
+                                label="Address"
+                                value={safeValue(user?.address)}
+                            />
 
-                        <Item
-                            label="Gender"
-                            value={safeValue(user?.gender)}
-                        />
-
-                        <Item
-                            label="Address"
-                            value={safeValue(user?.address)}
-                        />
-
-                        <Item
-                            label="Postcode"
-                            value={safeValue(user?.postcode)}
-                        />
+                            <Item
+                                label="Postcode"
+                                value={safeValue(user?.postcode)}
+                            />
+                        </View>
                     </View>
                 </View>
+
+                {
+                    role === 'Customer' && (
+                        <View style={styles.extraBox}>
+                            <View style={styles.extra}>
+                                <ProfileMenuRow
+                                    icon="edit-3"
+                                    title="Edit profile"
+                                    subtitle="Personal and default address details"
+                                    onPress={() =>
+                                        navigation.navigate('EditCustomerProfile')
+                                    }
+                                />
+                            </View>
+                            <View style={styles.extra}>
+                                <ProfileMenuRow
+                                    icon="briefcase"
+                                    title="Business details"
+                                    subtitle="Company info and contacts"
+                                    onPress={() => navigation.navigate('BusinessDetails',{
+                                        info: user.businessDetails
+                                    })}
+                                />
+                            </View>
+                            <View style={styles.extra}>
+                                <ProfileMenuRow
+                                    icon="map-pin"
+                                    title="Saved addresses"
+                                    subtitle={`${user.addresses_count} address${user.addresses_count === 1 ? '' : 'es'} saved`}
+                                    onPress={() => navigation.navigate('AddressDetails',{
+                                        info: user.addresses
+                                    })}
+                                />
+                            </View>
+                        </View>
+                    )
+                }
+
             </ScrollView>
         </View>
     );
@@ -148,15 +174,14 @@ const AppProfile = ({
 export default AppProfile;
 
 const styles = StyleSheet.create({
+    scrollContent: {
+        flexGrow: 1,
+        paddingBottom: sharedPaddingBottom,
+    },
     container: {
         flex: 1,
         paddingHorizontal: sharedPaddingHorizontal,
         paddingTop: sharedPaddingTop,
-    },
-
-    scrollContent: {
-        flexGrow: 1,
-        paddingBottom: sharedPaddingBottom,
     },
 
     box: {
@@ -220,4 +245,12 @@ const styles = StyleSheet.create({
         marginTop: s(10),
         color: AppColors.second,
     },
+    extra:{
+        marginTop: s(10),
+        borderColor: AppColors.blueGray,
+        borderTopWidth: s(1),
+        paddingHorizontal: sharedPaddingHorizontal,
+        paddingTop: s(10),
+        paddingBottom: s(4)
+    }
 });

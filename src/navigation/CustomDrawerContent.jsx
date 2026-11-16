@@ -6,6 +6,7 @@ import {
     TouchableOpacity,
     ActivityIndicator,
 } from 'react-native';
+import {deactivatePushNotifications,} from '../services/pushNotificationService';
 import { DrawerContentScrollView } from '@react-navigation/drawer';
 import { useDispatch, useSelector } from 'react-redux';
 import { Feather } from '@expo/vector-icons';
@@ -106,6 +107,7 @@ export default function CustomDrawerContent(props) {
         setIsLoggingOut(true);
 
         try {
+            await deactivatePushNotifications();
             await authApi.logout();
         } catch (error) {
             /*

@@ -1,20 +1,18 @@
-import React from 'react'
-import {StyleSheet} from 'react-native'
-import AppProfile from "../../components/profile/AppProfile";
-import {useSelector} from "react-redux";
-import {selectAuthUser} from "../../store/reducers/authSlice";
+import React from 'react';
+import {useSelector} from 'react-redux';
+
+import {selectAuthUser} from '../../store/reducers/authSlice';
+import AppProfile from '../../components/profile/AppProfile';
 
 const AdminProfile = () => {
     const user = useSelector(selectAuthUser);
-    const role = 'Admin'
+
     return (
         <AppProfile
             user={user}
-            role={role}
+            role="Admin"
         />
-    )
-}
+    );
+};
 
-export default AdminProfile
-
-const styles = StyleSheet.create({})
+export default AdminProfile;

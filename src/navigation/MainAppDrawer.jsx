@@ -6,20 +6,23 @@ import { useSelector } from 'react-redux';
 import { selectAuthUser } from '../store/reducers/authSlice';
 import { hasAnyRole, ROLE_GROUPS } from '../utils/roles';
 import CustomDrawerContent from './CustomDrawerContent';
+import HeaderMenuButton from './HeaderMenuButton';
+import MenuScreenHeader from './MenuScreenHeader';
 
 import AdminHome from '../screens/admin/AdminHome';
 import AdminProfile from "../screens/admin/AdminProfile";
 
 import ProviderStack from './ProviderStack';
+import ProviderSupportStack from './ProviderSupportStack';
 import ProviderProfile from "../screens/provider/ProviderProfile";
 import BillingOverview from "../screens/provider/BillingOverview";
 import Notification from "../screens/provider/Notification";
-import ProviderJobs from '../screens/provider/ProviderJobs';
+import Review from "../screens/provider/Review";
 
-import CustomerHome from '../screens/customer/CustomerHome';
-import CustomerPayment from '../screens/customer/CustomerPayment';
-import CustomerHistory from '../screens/customer/CustomerHistory';
-import CustomerCalender from '../screens/customer/CustomerCalender';
+import CustomerCalendarStack from './CustomerCalendarStack';
+import CustomerQuoteStack from './CustomerQuoteStack';
+import CustomerStack from "./CustomerStack";
+import CustomerNotification from "../screens/customer/CustomerNotification";
 
 import UnauthorizedScreen from '../screens/common/UnauthorizedScreen';
 import { AppColors } from '../styles/colors';
@@ -55,23 +58,24 @@ export default function MainAppDrawer() {
 
     const menuItems = isAdmin
         ? [
-            { label: 'Dashboard', icon: 'grid', routeName: 'AdminHome' },
+            { label: 'Home', icon: 'home', routeName: 'AdminHome' },
             { label: 'Profile', icon: 'user', routeName: 'AdminProfile' }
         ]
         : isProvider
             ? [
                 { label: 'Dashboard', icon: 'grid', routeName: 'ProviderHome' },
+                { label: 'Support Tickets', icon: 'message-circle', routeName: 'ProviderSupport' },
                 { label: 'Profile', icon: 'user', routeName: 'ProviderProfile' },
+                { label: 'Review', icon: 'star', routeName: 'ProviderReview' },
                 { label: 'Billing Overview', icon: 'credit-card', routeName: 'ProviderBillingOverview' },
-                { label: 'Notification', icon: 'bell', routeName: 'ProviderNotification' },
-                { label: 'Jobs', icon: 'briefcase', routeName: 'ProviderJobs' },
+                { label: 'Notification', icon: 'bell', routeName: 'ProviderNotification' }
             ]
             : isCustomer
                 ? [
                     { label: 'Dashboard', icon: 'grid', routeName: 'CustomerHome' },
-                    { label: 'Payment', icon: 'credit-card', routeName: 'CustomerPayment' },
-                    { label: 'History', icon: 'clock', routeName: 'CustomerHistory' },
-                    { label: 'Calendar', icon: 'calendar', routeName: 'CustomerCalender' },
+                    { label: 'Quotes', icon: 'file-text', routeName: 'CustomerQuotes' },
+                    { label: 'Profile', icon: 'user', routeName: 'CustomerProfile' },
+                    { label: 'Notification', icon: 'bell', routeName: 'CustomerNotification' },
                 ]
                 : [];
 
@@ -81,9 +85,15 @@ export default function MainAppDrawer() {
             drawerContent={(props) => (
                 <CustomDrawerContent {...props} menuItems={menuItems} />
             )}
-            screenOptions={{
+            screenOptions={({navigation}) => ({
+                header: ({options, route}) => (
+                    <MenuScreenHeader options={options} route={route} />
+                ),
                 headerTitleAlign: 'center',
                 headerTintColor: AppColors.second,
+                headerLeft: () => (
+                    <HeaderMenuButton onPress={() => navigation.openDrawer()} />
+                ),
                 headerStyle: {
                     backgroundColor: AppColors.lightGray,
                     elevation: 0,
@@ -92,20 +102,20 @@ export default function MainAppDrawer() {
                 sceneContainerStyle: {
                     backgroundColor: AppColors.lightGray,
                 },
-            }}
+            })}
         >
             {isAdmin && (
                 <>
                     <Drawer.Screen
                         name="AdminHome"
                         component={withRoundedScreen(AdminHome)}
-                        options={{ title: 'Dashboard' }}
+                        options={{title: 'Home'}}
                     />
 
                     <Drawer.Screen
                         name="AdminProfile"
                         component={withRoundedScreen(AdminProfile)}
-                        options={{ title: 'Profile' }}
+                        options={{title: 'Profile'}}
                     />
                 </>
             )}
@@ -121,9 +131,19 @@ export default function MainAppDrawer() {
                         }}
                     />
                     <Drawer.Screen
+                        name="ProviderSupport"
+                        component={withRoundedScreen(ProviderSupportStack)}
+                        options={{title: 'Support Tickets', headerShown: false}}
+                    />
+                    <Drawer.Screen
                         name="ProviderProfile"
                         component={withRoundedScreen(ProviderProfile)}
                         options={{ title: 'Profile' }}
+                    />
+                    <Drawer.Screen
+                        name="ProviderReview"
+                        component={withRoundedScreen(Review)}
+                        options={{ title: 'Review' }}
                     />
                     <Drawer.Screen
                         name="ProviderBillingOverview"
@@ -135,11 +155,6 @@ export default function MainAppDrawer() {
                         component={withRoundedScreen(Notification)}
                         options={{ title: 'Notification' }}
                     />
-                    <Drawer.Screen
-                        name="ProviderJobs"
-                        component={withRoundedScreen(ProviderJobs)}
-                        options={{ title: 'Jobs' }}
-                    />
                 </>
             )}
 
@@ -147,26 +162,32 @@ export default function MainAppDrawer() {
                 <>
                     <Drawer.Screen
                         name="CustomerHome"
-                        component={withRoundedScreen(CustomerHome)}
-                        options={{ title: 'Dashboard' }}
+                        component={CustomerCalendarStack}
+                        options={{
+                            title: 'Dashboard',
+                            headerShown: false,
+                        }}
                     />
-
                     <Drawer.Screen
-                        name="CustomerPayment"
-                        component={withRoundedScreen(CustomerPayment)}
-                        options={{ title: 'Payment' }}
+                        name="CustomerQuotes"
+                        component={CustomerQuoteStack}
+                        options={{
+                            title: 'Quotes',
+                            headerShown: false,
+                        }}
                     />
-
                     <Drawer.Screen
-                        name="CustomerHistory"
-                        component={withRoundedScreen(CustomerHistory)}
-                        options={{ title: 'History' }}
+                        name="CustomerProfile"
+                        component={withRoundedScreen(CustomerStack)}
+                        options={{
+                            title: 'Profile',
+                            headerShown: false,
+                        }}
                     />
-
                     <Drawer.Screen
-                        name="CustomerCalender"
-                        component={withRoundedScreen(CustomerCalender)}
-                        options={{ title: 'Calendar' }}
+                        name="CustomerNotification"
+                        component={withRoundedScreen(CustomerNotification)}
+                        options={{ title: 'Notification' }}
                     />
                 </>
             )}

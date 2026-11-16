@@ -76,48 +76,33 @@ const BookingDetails = ({route}) => {
         updateBooking,
     } = useProviderJobDetails(jobId);
 
-    const handleAutomaticallyCompleted =
-        useCallback(
-            (updatedBooking) => {
-                if (updatedBooking) {
-                    updateBooking(updatedBooking);
-                } else {
-                    void fetchBooking();
-                }
-
-                setShowPauseModal(false);
-                setShowFinishModal(false);
-
-                showMessage({
-                    message:
-                        'The job was completed automatically because you left the job location.',
-                    type: 'info',
-                });
-            },
-            [
-                updateBooking,
-                fetchBooking,
-            ]
-        );
-
     const {
-        providerLocation,
-        locationPermission,
         locationLoading,
         locationError,
-        workStatus,
         isNearJobForStart,
         isNearJobForResume,
+        workStatus,
         isTeamJob,
         isLeader,
         canManageJob,
-    } = useProviderJobLocation(
-        booking,
-        {
-            onAutomaticallyCompleted:
-            handleAutomaticallyCompleted,
-        }
-    );
+        getCurrentProviderLocation,
+    } = useProviderJobLocation(booking);
+
+    const getLocationForJobAction =
+        useCallback(async () => {
+            try {
+                return await getCurrentProviderLocation();
+            } catch (locationRequestError) {
+                showMessage({
+                    message:
+                        locationRequestError?.message ||
+                        'Unable to determine your current location.',
+                    type: 'danger',
+                });
+
+                return null;
+            }
+        }, [getCurrentProviderLocation]);
 
     const handleCallCustomer =
         useCallback(async () => {
@@ -209,10 +194,17 @@ const BookingDetails = ({route}) => {
                 return;
             }
 
+            const providerLocation =
+                await getLocationForJobAction();
+
+            if (!providerLocation) {
+                return;
+            }
+
             await startJob(providerLocation);
         }, [
             canManageJob,
-            providerLocation,
+            getLocationForJobAction,
             startJob,
             showLeaderOnlyMessage,
         ]);
@@ -257,10 +249,17 @@ const BookingDetails = ({route}) => {
                 return;
             }
 
+            const providerLocation =
+                await getLocationForJobAction();
+
+            if (!providerLocation) {
+                return;
+            }
+
             await resumeJob(providerLocation);
         }, [
             canManageJob,
-            providerLocation,
+            getLocationForJobAction,
             resumeJob,
             showLeaderOnlyMessage,
         ]);
@@ -286,6 +285,13 @@ const BookingDetails = ({route}) => {
                 return;
             }
 
+            const providerLocation =
+                await getLocationForJobAction();
+
+            if (!providerLocation) {
+                return;
+            }
+
             const completedSuccessfully =
                 await finishJob(
                     providerLocation
@@ -297,7 +303,7 @@ const BookingDetails = ({route}) => {
         }, [
             canManageJob,
             finishJob,
-            providerLocation,
+            getLocationForJobAction,
             showLeaderOnlyMessage,
         ]);
 
@@ -422,23 +428,6 @@ const BookingDetails = ({route}) => {
             booking.clock?.started_at
         );
 
-    const hasLocation =
-        Number.isFinite(
-            providerLocation
-                ?.coords?.latitude
-        ) &&
-        Number.isFinite(
-            providerLocation
-                ?.coords?.longitude
-        ) &&
-        Number.isFinite(
-            providerLocation
-                ?.coords?.accuracy
-        );
-
-    const locationGranted =
-        locationPermission === 'granted';
-
     const canStartJob =
         canManageJob &&
         booking.clock?.can_start === true &&
@@ -446,8 +435,6 @@ const BookingDetails = ({route}) => {
         jobIsToday &&
         workStatus ===
         WORK_STATUS_NOT_STARTED &&
-        locationGranted &&
-        hasLocation &&
         isNearJobForStart &&
         !locationLoading;
 
@@ -464,8 +451,6 @@ const BookingDetails = ({route}) => {
         jobIsToday &&
         workStatus ===
         WORK_STATUS_PAUSED &&
-        locationGranted &&
-        hasLocation &&
         isNearJobForResume &&
         !locationLoading;
 
@@ -474,8 +459,6 @@ const BookingDetails = ({route}) => {
         booking.clock?.can_finish === true &&
         !completed &&
         jobIsToday &&
-        locationGranted &&
-        hasLocation &&
         !locationLoading;
 
     return (
@@ -548,8 +531,6 @@ const BookingDetails = ({route}) => {
                         isTeamJob={isTeamJob}
                         isLeader={isLeader}
                         locationLoading={locationLoading}
-                        isNearJobForStart={isNearJobForStart}
-                        isNearJobForResume={isNearJobForResume}
                         canStartJob={canStartJob}
                         canPauseJob={canPauseJob}
                         canResumeJob={canResumeJob}

@@ -1,5 +1,5 @@
 import React, {useCallback, useEffect, useState,} from 'react';
-
+import { useFocusEffect } from '@react-navigation/native';
 import {View, StyleSheet, ActivityIndicator,} from 'react-native';
 import {sharedPaddingHorizontal, sharedPaddingTop,} from '../../styles/sharedStyles';
 import NotificationPreferenceList from '../../components/notification/NotificationPreferenceList';
@@ -30,9 +30,11 @@ const Notification = () => {
         }
     }, []);
 
-    useEffect(() => {
-        loadGroups();
-    }, [loadGroups]);
+    useFocusEffect(
+        useCallback(() => {
+            loadGroups();
+        }, [loadGroups])
+    );
 
     const updateChannelInState = useCallback((preferenceId, channelId, enabled) => {
             setGroups((currentGroups) =>

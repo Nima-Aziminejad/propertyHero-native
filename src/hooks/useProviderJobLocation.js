@@ -2,42 +2,46 @@ import {
     useCallback,
     useEffect,
     useMemo,
-    useRef,
     useState,
 } from 'react';
 
 import * as Location from 'expo-location';
 
 import {
-    providerApi,
-} from '../api';
-
-import {
-    calculateDistanceMeters,
-    getTodayYMD,
-    isCompletedStatus,
-} from '../utils/providerJobUtils';
-
-import {
     getProviderJobPermissions,
 } from '../utils/providerJobPermissions';
+import {
+    getTodayYMD,
+} from '../utils/providerJobUtils';
 
 const WORK_STATUS_NOT_STARTED =
     'not-started';
+const WORK_STATUS_PAUSED =
+    'paused';
 
-const WORK_STATUS_IN_PROGRESS =
-    'in-progress';
+const DEFAULT_START_TOLERANCE_METERS = 150;
+const DEFAULT_RESUME_TOLERANCE_METERS = 150;
 
-const WORK_STATUS_COMPLETED =
-    'completed';
-
-const LOCATION_SEND_INTERVAL_MS = 10000;
-const LOCATION_WATCH_INTERVAL_MS = 10000;
-const LOCATION_WATCH_DISTANCE_METERS = 10;
-
-const getFiniteNumber = (
-    value
+const hasValidLocationCoordinates = (
+    location
 ) => {
+    const latitude =
+        location?.coords?.latitude;
+
+    const longitude =
+        location?.coords?.longitude;
+
+    const accuracy =
+        location?.coords?.accuracy;
+
+    return (
+        Number.isFinite(latitude) &&
+        Number.isFinite(longitude) &&
+        Number.isFinite(accuracy)
+    );
+};
+
+const toFiniteCoordinate = (value) => {
     if (
         value === null ||
         value === undefined ||
@@ -46,58 +50,76 @@ const getFiniteNumber = (
         return null;
     }
 
-    const numberValue =
-        Number(value);
+    const parsedValue = Number(value);
 
-    return Number.isFinite(numberValue)
-        ? numberValue
+    return Number.isFinite(parsedValue)
+        ? parsedValue
         : null;
 };
 
-const hasValidLocationCoordinates = (
-    location
+const toPositiveNumber = (
+    value,
+    fallback
 ) => {
-    const latitude =
-        getFiniteNumber(
-            location?.coords?.latitude
-        );
-
-    const longitude =
-        getFiniteNumber(
-            location?.coords?.longitude
-        );
-
-    const accuracy =
-        getFiniteNumber(
-            location?.coords?.accuracy
-        );
+    const parsedValue = Number(value);
 
     return (
-        latitude !== null &&
-        longitude !== null &&
-        accuracy !== null
+        Number.isFinite(parsedValue) &&
+        parsedValue > 0
+    )
+        ? parsedValue
+        : fallback;
+};
+
+const toRadians = (degrees) =>
+    degrees * (Math.PI / 180);
+
+const calculateDistanceMeters = (
+    latitude1,
+    longitude1,
+    latitude2,
+    longitude2
+) => {
+    const earthRadiusMeters = 6371000;
+
+    const latitudeDelta = toRadians(
+        latitude2 - latitude1
     );
+    const longitudeDelta = toRadians(
+        longitude2 - longitude1
+    );
+
+    const startLatitude =
+        toRadians(latitude1);
+    const endLatitude =
+        toRadians(latitude2);
+
+    const haversine =
+        Math.sin(latitudeDelta / 2) ** 2 +
+        Math.cos(startLatitude) *
+        Math.cos(endLatitude) *
+        Math.sin(longitudeDelta / 2) ** 2;
+
+    const angularDistance =
+        2 * Math.atan2(
+            Math.sqrt(haversine),
+            Math.sqrt(1 - haversine)
+        );
+
+    return earthRadiusMeters * angularDistance;
 };
 
 const useProviderJobLocation = (
-    booking,
-    {
-        onAutomaticallyCompleted,
-    } = {}
+    booking
 ) => {
     const [
-        providerLocation,
-        setProviderLocation,
-    ] = useState(null);
+        proximityLoading,
+        setProximityLoading,
+    ] = useState(false);
 
     const [
-        locationPermission,
-        setLocationPermission,
-    ] = useState(null);
-
-    const [
-        locationLoading,
-        setLocationLoading,
+        actionLocationLoading,
+        setActionLocationLoading,
     ] = useState(false);
 
     const [
@@ -105,589 +127,272 @@ const useProviderJobLocation = (
         setLocationError,
     ] = useState(null);
 
-    /*
-     * Request control refs.
-     */
-    const sendingLocationRef =
-        useRef(false);
-
-    const lastSentAtRef =
-        useRef(0);
-    const bookingIdRef =
-        useRef(null);
-
-    const canManageJobRef =
-        useRef(false);
-
-    const workStatusRef =
-        useRef(
-            WORK_STATUS_NOT_STARTED
-        );
-
-    const providerLocationRef =
-        useRef(null);
-
-    const onAutomaticallyCompletedRef =
-        useRef(
-            onAutomaticallyCompleted
-        );
+    const [
+        providerLocation,
+        setProviderLocation,
+    ] = useState(null);
 
     const workStatus =
         booking?.clock
             ?.provider_work_status
         ?? WORK_STATUS_NOT_STARTED;
 
-    const completed =
-        isCompletedStatus(
-            booking?.status
-        ) ||
-        workStatus ===
-        WORK_STATUS_COMPLETED;
+    const {
+        isTeamJob,
+        isLeader,
+        canManageJob,
+    } = getProviderJobPermissions(
+        booking
+    );
+
+    const jobLatitude =
+        toFiniteCoordinate(
+            booking?.location?.latitude
+        );
+
+    const jobLongitude =
+        toFiniteCoordinate(
+            booking?.location?.longitude
+        );
+
+    const startToleranceMeters =
+        toPositiveNumber(
+            booking?.location
+                ?.start_tolerance_meters,
+            DEFAULT_START_TOLERANCE_METERS
+        );
+
+    const resumeToleranceMeters =
+        toPositiveNumber(
+            booking?.location
+                ?.resume_tolerance_meters,
+            DEFAULT_RESUME_TOLERANCE_METERS
+        );
 
     const jobIsToday =
         booking?.schedule?.date ===
         getTodayYMD();
 
-    const {
-        isTeamJob,
-        isLeader,
-        canManageJob,
-    } =
-        getProviderJobPermissions(
-            booking
-        );
-    bookingIdRef.current =
-        booking?.id ?? null;
-
-    canManageJobRef.current =
-        canManageJob;
-
-    workStatusRef.current =
-        workStatus;
-
-    onAutomaticallyCompletedRef.current =
-        onAutomaticallyCompleted;
-
-    const shouldWatchLocation =
-        Boolean(booking?.id) &&
+    const shouldWatchForStart =
         canManageJob &&
         jobIsToday &&
-        !completed;
+        workStatus ===
+        WORK_STATUS_NOT_STARTED &&
+        booking?.clock?.can_start === true;
 
-    const updateProviderLocation =
-        useCallback((location) => {
-            if (
-                !hasValidLocationCoordinates(
-                    location
-                )
-            ) {
-                return false;
-            }
+    const shouldWatchForResume =
+        canManageJob &&
+        jobIsToday &&
+        workStatus ===
+        WORK_STATUS_PAUSED &&
+        booking?.clock?.can_resume === true;
 
-            providerLocationRef.current =
-                location;
+    const shouldWatchProximity =
+        (
+            shouldWatchForStart ||
+            shouldWatchForResume
+        ) &&
+        jobLatitude !== null &&
+        jobLongitude !== null;
 
-            setProviderLocation(
-                location
-            );
-
-            setLocationError(null);
-
-            return true;
-        }, []);
-
-    const sendActiveJobLocation =
-        useCallback(
-            async (
-                location,
-                {
-                    force = false,
-                } = {}
-            ) => {
-                const bookingId =
-                    bookingIdRef.current;
-
-                const currentWorkStatus =
-                    workStatusRef.current;
-
-                const currentCanManageJob =
-                    canManageJobRef.current;
-
-                if (
-                    !bookingId ||
-                    !currentCanManageJob ||
-                    currentWorkStatus !==
-                    WORK_STATUS_IN_PROGRESS
-                ) {
-                    return null;
-                }
-
-                if (
-                    !hasValidLocationCoordinates(
-                        location
-                    )
-                ) {
-                    return null;
-                }
-
-                if (
-                    sendingLocationRef.current
-                ) {
-                    return null;
-                }
-
-                const now =
-                    Date.now();
-
-                if (
-                    !force &&
-                    now -
-                    lastSentAtRef.current
-                    <
-                    LOCATION_SEND_INTERVAL_MS
-                ) {
-                    return null;
-                }
-
-                const latitude =
-                    Number(
-                        location
-                            .coords
-                            .latitude
-                    );
-
-                const longitude =
-                    Number(
-                        location
-                            .coords
-                            .longitude
-                    );
-
-                const accuracy =
-                    Number(
-                        location
-                            .coords
-                            .accuracy
-                    );
-
-                sendingLocationRef.current =
-                    true;
-                lastSentAtRef.current =
-                    now;
-
-                try {
-                    const response =
-                        await providerApi
-                            .sendJobLocation({
-                                jobId:
-                                bookingId,
-
-                                latitude,
-
-                                longitude,
-
-                                accuracy,
-                            });
-
-                    if (
-                        response
-                            ?.automatically_completed
-                    ) {
-                        workStatusRef.current =
-                            WORK_STATUS_COMPLETED;
-
-                        onAutomaticallyCompletedRef
-                            .current?.(
-                            response?.data
-                            ?? null
-                        );
-                    }
-
-                    return response;
-                } catch (
-                    requestError
-                    ) {
-                    console.error(
-                        'Failed to send provider location:',
-                        requestError?.data ||
-                        requestError?.message ||
-                        requestError
-                    );
-
-                    return null;
-                } finally {
-                    sendingLocationRef.current =
-                        false;
-                }
-            },
-            []
-        );
     useEffect(() => {
-        if (!shouldWatchLocation) {
-            providerLocationRef.current =
-                null;
+        let active = true;
+        let subscription = null;
 
-            setProviderLocation(null);
-
-            setLocationPermission(
-                null
-            );
-
-            setLocationLoading(false);
-
-            setLocationError(null);
-
-            sendingLocationRef.current =
-                false;
-
-            lastSentAtRef.current =
-                0;
-
-            return undefined;
+        if (!shouldWatchProximity) {
+            setProximityLoading(false);
+            return () => {
+                active = false;
+            };
         }
 
-        let mounted = true;
+        setProximityLoading(true);
+        setLocationError(null);
 
-        let locationSubscription =
-            null;
-
-        const beginLocationWatch =
+        const startLocalProximityWatch =
             async () => {
-                setLocationLoading(
-                    true
-                );
+                const permission =
+                    await Location
+                        .requestForegroundPermissionsAsync();
 
-                setLocationError(null);
-
-                try {
-                    const permission =
-                        await Location
-                            .requestForegroundPermissionsAsync();
-
-                    if (!mounted) {
-                        return;
-                    }
-
-                    setLocationPermission(
-                        permission.status
+                if (
+                    permission.status !==
+                    'granted'
+                ) {
+                    throw new Error(
+                        'Location permission is required to start or resume this job.'
                     );
+                }
 
-                    if (
-                        permission.status !==
-                        'granted'
-                    ) {
-                        setLocationError(
-                            'Location permission is required to manage this job.'
-                        );
-
-                        return;
-                    }
-
-                    const currentLocation =
-                        await Location
-                            .getCurrentPositionAsync({
-                                accuracy:
-                                Location
-                                    .Accuracy
-                                    .High,
-                            });
-
-                    if (!mounted) {
-                        return;
-                    }
-
-                    if (
-                        updateProviderLocation(
-                            currentLocation
-                        )
-                    ) {
-                        await sendActiveJobLocation(
-                            currentLocation,
+                subscription =
+                    await Location
+                        .watchPositionAsync(
                             {
-                                force: true,
+                                accuracy:
+                                Location.Accuracy.High,
+                                timeInterval: 5000,
+                                distanceInterval: 5,
+                            },
+                            (currentLocation) => {
+                                if (!active) {
+                                    return;
+                                }
+
+                                if (
+                                    !hasValidLocationCoordinates(
+                                        currentLocation
+                                    )
+                                ) {
+                                    setLocationError(
+                                        'Your current location is unavailable. Please try again.'
+                                    );
+                                    setProximityLoading(false);
+                                    return;
+                                }
+
+                                setProviderLocation(
+                                    currentLocation
+                                );
+                                setLocationError(null);
+                                setProximityLoading(false);
                             }
                         );
-                    }
-
-                    if (!mounted) {
-                        return;
-                    }
-
-                    const subscription =
-                        await Location
-                            .watchPositionAsync(
-                                {
-                                    accuracy:
-                                    Location
-                                        .Accuracy
-                                        .High,
-
-                                    timeInterval:
-                                    LOCATION_WATCH_INTERVAL_MS,
-
-                                    distanceInterval:
-                                    LOCATION_WATCH_DISTANCE_METERS,
-                                },
-                                (
-                                    nextLocation
-                                ) => {
-                                    if (
-                                        !mounted
-                                    ) {
-                                        return;
-                                    }
-
-                                    const accepted =
-                                        updateProviderLocation(
-                                            nextLocation
-                                        );
-
-                                    if (
-                                        !accepted
-                                    ) {
-                                        return;
-                                    }
-                                    void sendActiveJobLocation(
-                                        nextLocation
-                                    );
-                                }
-                            );
-
-                    if (!mounted) {
-                        subscription.remove();
-
-                        return;
-                    }
-
-                    locationSubscription =
-                        subscription;
-                } catch (
-                    locationRequestError
-                    ) {
-                    console.error(
-                        'Failed to get provider location:',
-                        locationRequestError
-                    );
-
-                    if (mounted) {
-                        setLocationError(
-                            'Unable to determine your current location.'
-                        );
-                    }
-                } finally {
-                    if (mounted) {
-                        setLocationLoading(
-                            false
-                        );
-                    }
-                }
             };
 
-        void beginLocationWatch();
+        void startLocalProximityWatch()
+            .catch((error) => {
+                if (!active) {
+                    return;
+                }
+
+                setLocationError(
+                    error?.message ||
+                    'Unable to determine your current location.'
+                );
+                setProximityLoading(false);
+            });
 
         return () => {
-            mounted = false;
+            active = false;
 
-            locationSubscription
-                ?.remove();
-
-            locationSubscription =
-                null;
-
-            sendingLocationRef.current =
-                false;
+            if (subscription) {
+                subscription.remove();
+            }
         };
     }, [
-        booking?.id,
-        shouldWatchLocation,
-        sendActiveJobLocation,
-        updateProviderLocation,
+        shouldWatchProximity,
     ]);
-    useEffect(() => {
-        if (
-            workStatus !==
-            WORK_STATUS_IN_PROGRESS
-        ) {
-            return;
-        }
 
-        const currentLocation =
-            providerLocationRef.current;
-
-        if (!currentLocation) {
-            return;
-        }
-        lastSentAtRef.current =
-            0;
-
-        void sendActiveJobLocation(
-            currentLocation,
-            {
-                force: true,
-            }
-        );
-    }, [
-        booking?.id,
-        workStatus,
-        sendActiveJobLocation,
-    ]);
-    useEffect(() => {
-        lastSentAtRef.current =
-            0;
-
-        sendingLocationRef.current =
-            false;
-    }, [booking?.id]);
-
-    const proximity =
+    const distanceFromJobMeters =
         useMemo(() => {
-            const jobLatitude =
-                getFiniteNumber(
-                    booking?.location
-                        ?.latitude
-                );
-
-            const jobLongitude =
-                getFiniteNumber(
-                    booking?.location
-                        ?.longitude
-                );
-
-            const providerLatitude =
-                getFiniteNumber(
+            if (
+                !hasValidLocationCoordinates(
                     providerLocation
-                        ?.coords
-                        ?.latitude
-                );
+                ) ||
+                jobLatitude === null ||
+                jobLongitude === null
+            ) {
+                return null;
+            }
 
-            const providerLongitude =
-                getFiniteNumber(
-                    providerLocation
-                        ?.coords
-                        ?.longitude
-                );
-
-            const configuredStartDistance =
-                getFiniteNumber(
-                    booking?.location
-                        ?.start_tolerance_meters
-                );
-
-            const configuredResumeDistance =
-                getFiniteNumber(
-                    booking?.location
-                        ?.resume_tolerance_meters
-                );
-
-            const configuredFinishDistance =
-                getFiniteNumber(
-                    booking?.location
-                        ?.finish_tolerance_meters
-                );
-
-            const startAllowedDistance =
-                configuredStartDistance
-                ?? 150;
-
-            const resumeAllowedDistance =
-                configuredResumeDistance
-                ?? 150;
-
-            const finishAllowedDistance =
-                configuredFinishDistance
-                ?? 150;
-
-            const hasJobCoordinates =
-                jobLatitude !== null &&
-                jobLongitude !== null;
-
-            const hasProviderCoordinates =
-                providerLatitude !==
-                null &&
-                providerLongitude !==
-                null;
-
-            const distanceFromJob =
-                hasJobCoordinates &&
-                hasProviderCoordinates
-                    ? calculateDistanceMeters(
-                        providerLatitude,
-                        providerLongitude,
-                        jobLatitude,
-                        jobLongitude
-                    )
-                    : null;
-
-            return {
-                distanceFromJob,
-
-                startAllowedDistance,
-
-                resumeAllowedDistance,
-
-                finishAllowedDistance,
-
-                isNearJobForStart:
-                    distanceFromJob !==
-                    null &&
-                    distanceFromJob <=
-                    startAllowedDistance,
-
-                isNearJobForResume:
-                    distanceFromJob !==
-                    null &&
-                    distanceFromJob <=
-                    resumeAllowedDistance,
-
-                isOutsideFinishDistance:
-                    distanceFromJob !==
-                    null &&
-                    distanceFromJob >
-                    finishAllowedDistance,
-            };
+            return calculateDistanceMeters(
+                providerLocation.coords.latitude,
+                providerLocation.coords.longitude,
+                jobLatitude,
+                jobLongitude
+            );
         }, [
-            booking?.location
-                ?.latitude,
-
-            booking?.location
-                ?.longitude,
-
-            booking?.location
-                ?.start_tolerance_meters,
-
-            booking?.location
-                ?.resume_tolerance_meters,
-
-            booking?.location
-                ?.finish_tolerance_meters,
-
+            jobLatitude,
+            jobLongitude,
             providerLocation,
         ]);
 
+    const isNearJobForStart =
+        Number.isFinite(
+            distanceFromJobMeters
+        ) &&
+        distanceFromJobMeters <=
+        startToleranceMeters;
+
+    const isNearJobForResume =
+        Number.isFinite(
+            distanceFromJobMeters
+        ) &&
+        distanceFromJobMeters <=
+        resumeToleranceMeters;
+
+    const getCurrentProviderLocation =
+        useCallback(async () => {
+            setActionLocationLoading(true);
+            setLocationError(null);
+
+            try {
+                const permission =
+                    await Location
+                        .requestForegroundPermissionsAsync();
+
+                if (
+                    permission.status !==
+                    'granted'
+                ) {
+                    throw new Error(
+                        'Location permission is required for this job action.'
+                    );
+                }
+
+                const currentLocation =
+                    await Location
+                        .getCurrentPositionAsync({
+                            accuracy:
+                            Location.Accuracy.High,
+                        });
+
+                if (
+                    !hasValidLocationCoordinates(
+                        currentLocation
+                    )
+                ) {
+                    throw new Error(
+                        'Your current location is unavailable. Please try again.'
+                    );
+                }
+
+                setProviderLocation(
+                    currentLocation
+                );
+
+                return currentLocation;
+            } catch (error) {
+                const message =
+                    error?.message ||
+                    'Unable to determine your current location.';
+
+                setLocationError(message);
+
+                throw error instanceof Error
+                    ? error
+                    : new Error(message);
+            } finally {
+                setActionLocationLoading(false);
+            }
+        }, []);
+
     return {
-        providerLocation,
-
-        locationPermission,
-
-        locationLoading,
-
+        locationLoading:
+            proximityLoading ||
+            actionLocationLoading,
         locationError,
-
+        providerLocation,
+        distanceFromJobMeters,
+        startToleranceMeters,
+        resumeToleranceMeters,
+        isNearJobForStart,
+        isNearJobForResume,
         workStatus,
-
         isTeamJob,
-
         isLeader,
-
         canManageJob,
-
-        isWatchingLocation:
-        shouldWatchLocation,
-
-        isSendingLocation:
-        sendingLocationRef.current,
-
-        ...proximity,
+        getCurrentProviderLocation,
     };
 };
 

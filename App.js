@@ -1,5 +1,8 @@
-import React, { useState, memo, useEffect } from 'react';
+import React, { useState, memo, useEffect,useCallback, useRef, } from 'react';
 import { View, ActivityIndicator,LogBox } from 'react-native';
+import {useSelector,} from 'react-redux';
+import {selectToken,} from './src/store/reducers/authSlice';
+import {usePushNotifications,} from './src/hooks/usePushNotifications';
 import { SafeAreaProvider, initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import FlashMessage from 'react-native-flash-message';
 import { useFonts } from 'expo-font';
@@ -26,22 +29,58 @@ const FlashHost = memo(function FlashHost() {
 });
 
 function AppContent() {
-  const dispatch = useDispatch();
-  const [navReady, setNavReady] = useState(false);
+    const dispatch = useDispatch();
+    const token = useSelector(selectToken);
+    const navigationRef = useRef(null);
+    const [navReady, setNavReady,] = useState(false);
+    const navReadyRef = useRef(false);
 
-  useEffect(() => {
-    dispatch(loadStoredAuth());
-  }, [dispatch]);
+    useEffect(() => {
+        dispatch(loadStoredAuth());
+    }, [dispatch]);
 
-  return (
-      <SafeAreaProvider initialMetrics={initialWindowMetrics}>
-        <NavigationContainer onReady={() => setNavReady(true)}>
-          <MainAppStack />
-        </NavigationContainer>
+    const handleNotificationReceived =
+        useCallback((notification) => {
+            const content = notification?.request?.content;
+            console.log('Notification received:', content);
+        }, []);
 
-        {navReady && <FlashHost />}
-      </SafeAreaProvider>
-  );
+    const handleNotificationPressed =
+        useCallback((response) => {
+            const data = response?.notification?.request?.content?.data || {};
+            console.log('Notification pressed:', data);
+            if (data.screen && navReadyRef.current) {
+                navigationRef.current?.navigate(data.screen, data.params || {});
+            }
+        }, []);
+
+    usePushNotifications({
+        enabled: Boolean(token),
+        onNotificationReceived:
+        handleNotificationReceived,
+        onNotificationPressed:
+        handleNotificationPressed,
+    });
+
+    return (
+        <SafeAreaProvider
+            initialMetrics={
+                initialWindowMetrics
+            }
+        >
+            <NavigationContainer
+                ref={navigationRef}
+                onReady={() => {
+                    navReadyRef.current = true;
+                    setNavReady(true);
+                }}
+            >
+                <MainAppStack />
+            </NavigationContainer>
+
+            {navReady && <FlashHost />}
+        </SafeAreaProvider>
+    );
 }
 
 export default function App() {

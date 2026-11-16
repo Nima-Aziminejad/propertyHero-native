@@ -51,6 +51,22 @@ const normalizeLoginResponse = (data) => {
 };
 
 export const authApi = {
+    firebaseLogin: async ({ idToken, deviceName }) => {
+        const data = await request('/auth/firebase', {
+            method: 'POST',
+            body: JSON.stringify({
+                id_token: idToken,
+                device_name: deviceName,
+            }),
+        });
+        const session = normalizeLoginResponse(data);
+        if (!session.token || !session.user) {
+            throw new Error('Firebase login response did not include a valid mobile session.');
+        }
+        setApiToken(session.token);
+        return session;
+    },
+
     login: async ({
                       email,
                       password,

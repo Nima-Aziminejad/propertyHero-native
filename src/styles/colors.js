@@ -3,14 +3,19 @@ export const AppColors = {
     second:"#000249",
     third:"#F37526",
     white: "#ffffff",
+    white10: "rgba(255,255,255,0.1)",
     black: "#000",
     lightGray: "#f0f0f0",
     background: "#f6f6f6",
     disabledGray: "#D3D3D3",
     blueGray: "#E6E8EA",
     medGray: "#939393",
+    darkGray:"#7A7A7A",
     border: "#ccc",
     red: "#e13535",
     yellow: "#f4d84b",
-    blue: "#4d63fa"
+    blue: "#4d63fa",
+    green: "#3C9D5B",
+    primaryLight: "#FFF3EC",
+
 }

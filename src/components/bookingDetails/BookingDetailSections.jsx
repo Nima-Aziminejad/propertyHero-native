@@ -154,7 +154,6 @@ export const NotesSection = React.memo(({notes}) => {
     return (
         <>
             <Divider />
-            <SectionTitle title="Notes" />
             <InfoRow label="Notes" value={notes} />
         </>
     );

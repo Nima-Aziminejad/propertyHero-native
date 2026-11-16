@@ -8,6 +8,7 @@ import Modal from 'react-native-modal';
 import {s} from 'react-native-size-matters';
 import {AppColors} from '../../styles/colors';
 import AppText from '../texts/AppText';
+import {sharedPaddingBottom} from "../../styles/sharedStyles";
 
 const AppActionSheet = ({
                             visible,
@@ -101,7 +102,9 @@ const styles = StyleSheet.create({
         backgroundColor: AppColors.white,
         borderTopLeftRadius: s(24),
         borderTopRightRadius: s(24),
-        padding: s(15),
+        paddingHorizontal: s(15),
+        paddingTop: s(10),
+        paddingBottom: sharedPaddingBottom,
     },
 
     title: {

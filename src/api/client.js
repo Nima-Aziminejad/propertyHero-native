@@ -100,10 +100,19 @@ const executeFetch = async (
             headers,
         });
     } catch (cause) {
-        if (cause?.name === 'AbortError') {
-            const error = new Error(
-                'Request was cancelled.'
-            );
+        const cancellationMessage = String(cause?.message || '').toLowerCase();
+        const wasCancelled =
+            fetchOptions?.signal?.aborted ||
+            cause?.name === 'AbortError' ||
+            cause?.code === 'ERR_CANCELED' ||
+            cause?.code === 'REQUEST_ABORTED' ||
+            cancellationMessage.includes('request has been canceled') ||
+            cancellationMessage.includes('request has been cancelled') ||
+            cancellationMessage.includes('fetch request has been canceled') ||
+            cancellationMessage.includes('fetch request has been cancelled');
+
+        if (wasCancelled) {
+            const error = new Error('Request was cancelled.');
 
             error.name = 'AbortError';
             error.code = 'REQUEST_ABORTED';
@@ -238,6 +247,12 @@ export const request = async (
 
     return data;
 };
+
+// React Native Image supports headers for private, authenticated complaint photos.
+export const authorizedImageSource = (path) => ({
+    uri: `${API_BASE_URL}${path}`,
+    headers: authToken ? {Authorization: `Bearer ${authToken}`} : {},
+});
 
 export const requestBinary = async (
     path,

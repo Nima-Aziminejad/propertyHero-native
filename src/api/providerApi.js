@@ -23,11 +23,7 @@ const getJobPath = (jobId) => {
 };
 
 export const providerApi = {
-    jobs: async ({
-                     year,
-                     month,
-                     signal = undefined,
-                 }) => {
+    jobs: async ({year, month, signal = undefined,}) => {
         if (
             !Number.isInteger(
                 Number(year)
@@ -86,10 +82,7 @@ export const providerApi = {
         };
     },
 
-    job: async ({
-                    jobId,
-                    signal = undefined,
-                }) => {
+    job: async ({jobId, signal = undefined,}) => {
         const data = await request(
             getJobPath(jobId),
             {
@@ -101,13 +94,7 @@ export const providerApi = {
         return data?.data ?? data;
     },
 
-    startJob: async ({
-                         jobId,
-                         latitude,
-                         longitude,
-                         accuracy = null,
-                         signal = undefined,
-                     }) => {
+    startJob: async ({jobId, latitude, longitude, accuracy = null, signal = undefined,}) => {
         validateProviderLocation({
             latitude,
             longitude,
@@ -132,10 +119,7 @@ export const providerApi = {
         return data?.data ?? data;
     },
 
-    pauseJob: async ({
-                         jobId,
-                         signal = undefined,
-                     }) => {
+    pauseJob: async ({jobId, signal = undefined,}) => {
         const data = await request(
             `${getJobPath(jobId)}/pause`,
             {
@@ -148,13 +132,7 @@ export const providerApi = {
         return data?.data ?? data;
     },
 
-    resumeJob: async ({
-                          jobId,
-                          latitude,
-                          longitude,
-                          accuracy,
-                          signal = undefined,
-                      }) => {
+    resumeJob: async ({jobId, latitude, longitude, accuracy, signal = undefined,}) => {
         validateProviderLocation({
             latitude,
             longitude,
@@ -179,13 +157,7 @@ export const providerApi = {
         return data?.data ?? data;
     },
 
-    finishJob: async ({
-                          jobId,
-                          latitude,
-                          longitude,
-                          accuracy,
-                          signal = undefined,
-                      }) => {
+    finishJob: async ({jobId, latitude, longitude, accuracy, signal = undefined,}) => {
         validateProviderLocation({
             latitude,
             longitude,
@@ -210,41 +182,7 @@ export const providerApi = {
         return data?.data ?? data;
     },
 
-    sendJobLocation: async ({
-                                jobId,
-                                latitude,
-                                longitude,
-                                accuracy,
-                                signal = undefined,
-                            }) => {
-        validateProviderLocation({
-            latitude,
-            longitude,
-            accuracy,
-        });
-
-        return request(
-            `${getJobPath(jobId)}/location`,
-            {
-                method: 'POST',
-
-                body: JSON.stringify({
-                    latitude,
-                    longitude,
-                    accuracy,
-                }),
-
-                signal,
-            }
-        );
-    },
-
-    uploadJobMedia: async ({
-                               jobId,
-                               image,
-                               mediaType = 'job',
-                               signal = undefined,
-                           }) => {
+    uploadJobMedia: async ({jobId, image, mediaType = 'job', signal = undefined,}) => {
         validateJobId(jobId);
 
         if (!image?.uri) {
@@ -432,9 +370,7 @@ export const providerApi = {
             message: response?.message ?? null,
         };
     },
-    confirmBillingBatch: async ({
-                                    batchId,
-                                }) => {
+    confirmBillingBatch: async ({batchId,}) => {
         const response = await request(
             `/provider/billing-overview/${batchId}/confirm`,
             {
@@ -447,11 +383,7 @@ export const providerApi = {
             message: response?.message ?? null,
         };
     },
-
-    downloadBillingBatch: async ({
-                                     batchId,
-                                     signal = undefined,
-                                 }) => {
+    downloadBillingBatch: async ({batchId, signal = undefined,}) => {
         if (!batchId) {
             throw new Error(
                 'A payment batch ID is required.'
@@ -465,5 +397,37 @@ export const providerApi = {
                 signal,
             }
         );
+    },
+    supportTickets: async ({signal = undefined} = {}) => {
+        const response = await request('/provider/tickets', {method:'GET',signal});
+        return response?.data ?? [];
+    },
+    supportTicket: async ({ticketId, signal = undefined}) => {
+        const response = await request(`/provider/tickets/${encodeURIComponent(ticketId)}`, {method:'GET',signal});
+        return response?.data;
+    },
+    replySupportTicket: async ({ticketId, formData}) => {
+        const response = await request(`/provider/tickets/${encodeURIComponent(ticketId)}/messages`, {
+            method:'POST', body: formData, isMultipart:true,
+        });
+        return response?.data;
+    },
+    reviews: async ({signal = undefined,} = {}) => {
+        const data = await request('/provider/reviews',
+            {
+                method: 'GET',
+                signal,
+            }
+        );
+        const payload = data?.data ?? data;
+        return {
+            totalRate: {
+                average: Number(payload?.total_rate?.average) || 0,
+                total: Number(payload?.total_rate?.total) || 0,
+                ratings: payload?.total_rate?.ratings ?? {},
+            },
+            reviews:
+                Array.isArray(payload?.reviews) ? payload.reviews : [],
+        };
     },
 };

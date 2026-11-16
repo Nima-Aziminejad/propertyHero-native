@@ -25,8 +25,6 @@ const JobActionSection = ({
                               isTeamJob,
                               isLeader,
                               locationLoading,
-                              isNearJobForStart,
-                              isNearJobForResume,
                               canStartJob,
                               canPauseJob,
                               canResumeJob,
@@ -81,10 +79,8 @@ const JobActionSection = ({
                     <AppButton
                         title={
                             locationLoading
-                                ? 'Checking Location'
-                                : isNearJobForStart
-                                    ? 'Start Job'
-                                    : 'Too Far Away'
+                                ? 'Getting Location'
+                                : 'Start Job'
                         }
                         onPress={onStartJob}
                         loading={
@@ -172,10 +168,8 @@ const JobActionSection = ({
                     <AppButton
                         title={
                             locationLoading
-                                ? 'Checking Location'
-                                : isNearJobForResume
-                                    ? 'Resume Job'
-                                    : 'Return to Job Location'
+                                ? 'Getting Location'
+                                : 'Resume Job'
                         }
                         onPress={onResumeJob}
                         loading={

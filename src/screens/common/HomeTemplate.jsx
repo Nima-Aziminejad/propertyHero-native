@@ -1,5 +1,6 @@
 import React from 'react';
 import { Image, StyleSheet, View } from 'react-native';
+import {deactivatePushNotifications,} from '../../services/pushNotificationService';
 import AppSaveView from '../../components/views/AppSafeView';
 import AppText from '../../components/texts/AppText';
 import AppButtons from '../../components/buttons/AppButton';
@@ -18,6 +19,7 @@ export default function HomeTemplate({ title, subtitle }) {
 
     const handleLogout = async () => {
         try {
+            await deactivatePushNotifications();
             await authApi.logout();
         } catch {
             // Local logout should still work if the network request fails.

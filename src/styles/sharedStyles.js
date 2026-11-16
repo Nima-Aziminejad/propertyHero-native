@@ -3,7 +3,7 @@ import {s} from 'react-native-size-matters'
 import {AppColors} from "./colors";
 const sharedPaddingHorizontal = s(12)
 const sharedPaddingTop= s(12);
-const sharedPaddingBottom= s(20);
+const sharedPaddingBottom= s(40);
 const commonStyles = StyleSheet.create({
     shadow:{
         shadowColor: AppColors.black,
