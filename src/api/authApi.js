@@ -51,6 +51,13 @@ const normalizeLoginResponse = (data) => {
 };
 
 export const authApi = {
+    requestLinkedAppleEmail: ({ idToken, email, consent }) => request('/auth/apple-account-link/request', {
+        method: 'POST', body: JSON.stringify({ id_token: idToken, email, consent }),
+    }),
+    verifyLinkedAppleEmail: ({ idToken, code }) => request('/auth/apple-account-link/verify', {
+        method: 'POST', body: JSON.stringify({ id_token: idToken, code }),
+    }),
+
     firebaseLogin: async ({ idToken, deviceName }) => {
         const data = await request('/auth/firebase', {
             method: 'POST',

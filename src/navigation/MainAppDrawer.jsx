@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, Platform } from 'react-native';
 import { createDrawerNavigator } from '@react-navigation/drawer';
 import { useSelector } from 'react-redux';
 
@@ -22,6 +22,7 @@ import Review from "../screens/provider/Review";
 import CustomerCalendarStack from './CustomerCalendarStack';
 import CustomerQuoteStack from './CustomerQuoteStack';
 import CustomerStack from "./CustomerStack";
+import CustomerLinkEmail from "../screens/customer/CustomerLinkEmail";
 import CustomerNotification from "../screens/customer/CustomerNotification";
 
 import UnauthorizedScreen from '../screens/common/UnauthorizedScreen';
@@ -41,12 +42,16 @@ const withRoundedScreen = (Component) => {
     };
 };
 
+const RoundedLinkEmail = withRoundedScreen(CustomerLinkEmail);
+
 export default function MainAppDrawer() {
     const user = useSelector(selectAuthUser);
 
     const isAdmin = hasAnyRole(user, ROLE_GROUPS.admin);
     const isProvider = hasAnyRole(user, ROLE_GROUPS.provider);
     const isCustomer = hasAnyRole(user, ROLE_GROUPS.customer);
+
+    const canLinkEmail = Platform.OS === 'ios' && isCustomer && !isAdmin && !isProvider && user?.can_link_apple_email === true;
 
     const initialRouteName = isAdmin
         ? 'AdminHome'
@@ -76,6 +81,7 @@ export default function MainAppDrawer() {
                     { label: 'Quotes', icon: 'file-text', routeName: 'CustomerQuotes' },
                     { label: 'Profile', icon: 'user', routeName: 'CustomerProfile' },
                     { label: 'Notification', icon: 'bell', routeName: 'CustomerNotification' },
+                    ...(canLinkEmail ? [{ label: 'Link Email', icon: 'mail', routeName: 'CustomerLinkEmail' }] : []),
                 ]
                 : [];
 
@@ -189,6 +195,7 @@ export default function MainAppDrawer() {
                         component={withRoundedScreen(CustomerNotification)}
                         options={{ title: 'Notification' }}
                     />
+                    {canLinkEmail && <Drawer.Screen name="CustomerLinkEmail" component={RoundedLinkEmail} options={{ title: 'Link Email' }} />}
                 </>
             )}
 
