@@ -79,7 +79,7 @@ const EditCustomerProfile = ({navigation}) => {
         family: user?.family || '',
         email: user?.email || '',
         phone: user?.phone || '',
-        gender: user?.gender || '',
+        gender: user?.gender || 'unspecified',
         apartment_number: initialAddress?.apartment_number || user?.apartment_number || '',
         address: initialAddress?.address || user?.address || '',
         google_place_id: initialAddress?.google_place_id || '',
@@ -245,7 +245,7 @@ const EditCustomerProfile = ({navigation}) => {
                 name: formData.name.trim(),
                 family: formData.family.trim(),
                 phone: formData.phone?.trim() || null,
-                gender: formData.gender || null,
+                gender: formData.gender || 'unspecified',
                 apartment_number: formData.apartment_number?.trim() || null,
                 google_place_id: formData.google_place_id,
             });

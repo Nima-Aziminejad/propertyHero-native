@@ -59,9 +59,64 @@ export const authApi = {
                 device_name: deviceName,
             }),
         });
+        // An Apple relay address requires a one-time real-email confirmation.
+        // This is not a Laravel session yet; no access token is issued.
+        if (data?.requires_email_verification === true &&
+            data?.code === 'APPLE_EMAIL_VERIFICATION_REQUIRED') {
+            return {
+                requiresEmailVerification: true,
+                canContinuePrivately: data.can_continue_privately === true,
+                message: data.message,
+            };
+        }
+
         const session = normalizeLoginResponse(data);
         if (!session.token || !session.user) {
             throw new Error('Firebase login response did not include a valid mobile session.');
+        }
+        setApiToken(session.token);
+        return session;
+    },
+
+    requestAppleEmailCode: async ({ idToken, email, consent }) => {
+        return request('/auth/apple-email/request', {
+            method: 'POST',
+            body: JSON.stringify({
+                id_token: idToken,
+                email: email.trim().toLowerCase(),
+                consent,
+            }),
+        });
+    },
+
+    applePrivateLogin: async ({ idToken, deviceName }) => {
+        const data = await request('/auth/apple-email/private', {
+            method: 'POST',
+            body: JSON.stringify({
+                id_token: idToken,
+                device_name: deviceName,
+            }),
+        });
+        const session = normalizeLoginResponse(data);
+        if (!session.token || !session.user) {
+            throw new Error('Private Apple sign-in did not return a valid session.');
+        }
+        setApiToken(session.token);
+        return session;
+    },
+
+    verifyAppleEmailCode: async ({ idToken, code, deviceName }) => {
+        const data = await request('/auth/apple-email/verify', {
+            method: 'POST',
+            body: JSON.stringify({
+                id_token: idToken,
+                code,
+                device_name: deviceName,
+            }),
+        });
+        const session = normalizeLoginResponse(data);
+        if (!session.token || !session.user) {
+            throw new Error('Apple email verification did not return a valid session.');
         }
         setApiToken(session.token);
         return session;

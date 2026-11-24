@@ -74,7 +74,7 @@ const loginSchema = yup.object({
 |--------------------------------------------------------------------------
 */
 
-const LoginScreen = () => {
+const LoginScreen = ({ navigation }) => {
     const dispatch = useDispatch();
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [isSocialSubmitting, setIsSocialSubmitting] = useState(null);
@@ -180,6 +180,13 @@ const LoginScreen = () => {
             idToken,
             deviceName: `Property Hero ${Platform.OS}`,
         });
+
+        if (session.requiresEmailVerification) {
+            navigation.navigate('AppleEmailVerification', {
+                canContinuePrivately: session.canContinuePrivately,
+            });
+            return;
+        }
 
         saveSession(session);
     };
