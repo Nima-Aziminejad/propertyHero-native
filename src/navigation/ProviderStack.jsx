@@ -25,6 +25,12 @@ const withRoundedScreen = (Component) => {
     };
 };
 
+const RoundedProviderHome = withRoundedScreen(ProviderHome);
+const RoundedBookingDetails = withRoundedScreen(BookingDetails);
+const RoundedJobMediaReview = withRoundedScreen(JobMediaReview);
+const RoundedBookingInsight = withRoundedScreen(BookingInsight);
+
+
 const ProviderStack = ({ navigation }) => {
     return (
         <Stack.Navigator
@@ -45,7 +51,7 @@ const ProviderStack = ({ navigation }) => {
         >
             <Stack.Screen
                 name="ProviderDashboard"
-                component={withRoundedScreen(ProviderHome)}
+                component={RoundedProviderHome}
                 options={() => ({
                     title: 'Dashboard',
                     ...(Platform.OS === 'ios' ? {
@@ -66,7 +72,7 @@ const ProviderStack = ({ navigation }) => {
 
             <Stack.Screen
                 name="BookingDetails"
-                component={withRoundedScreen(BookingDetails)}
+                component={RoundedBookingDetails}
                 options={{
                     title: 'Booking Details',
                     headerBackTitleVisible: false,
@@ -74,7 +80,7 @@ const ProviderStack = ({ navigation }) => {
             />
             <Stack.Screen
                 name="JobMediaReview"
-                component={withRoundedScreen(JobMediaReview)}
+                component={RoundedJobMediaReview}
                 options={{
                     title: 'Job Media',
                     headerBackTitleVisible: false,
@@ -82,7 +88,7 @@ const ProviderStack = ({ navigation }) => {
             />
             <Stack.Screen
                 name="BookingInsight"
-                component={withRoundedScreen(BookingInsight)}
+                component={RoundedBookingInsight}
                 options={{
                     title: 'Property Assessment',
                     headerBackTitleVisible: false,

@@ -566,6 +566,7 @@ const BookingDetails = ({route}) => {
                             'JobMediaReview',
                             {
                                 media:mediaList,
+                                jobId,
                             }
                         )
                     }

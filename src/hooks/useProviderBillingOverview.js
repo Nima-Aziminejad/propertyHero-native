@@ -1,10 +1,10 @@
+import {useActiveScreenEffect} from './useActiveScreenEffect';
 import {
     useCallback,
     useRef,
     useState,
 } from 'react';
 
-import {useFocusEffect} from '@react-navigation/native';
 
 import {providerApi} from '../api';
 
@@ -189,7 +189,7 @@ const useProviderBillingOverview = () => {
             []
         );
 
-    useFocusEffect(
+    useActiveScreenEffect(
         useCallback(() => {
             void fetchBillingOverview({
                 status: selectedStatus,

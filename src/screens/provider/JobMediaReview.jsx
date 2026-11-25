@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useCallback, useState} from 'react';
 import {
     Dimensions,
     FlatList,
@@ -8,6 +8,8 @@ import {
     TouchableOpacity,
     View,
 } from 'react-native';
+import {providerApi} from '../../api';
+import {useActiveScreenEffect} from '../../hooks/useActiveScreenEffect';
 import {Feather} from '@expo/vector-icons';
 import {s} from 'react-native-size-matters';
 import AppText from '../../components/texts/AppText';
@@ -35,7 +37,29 @@ const formatDate = (isoString) => {
 };
 
 const JobMediaReview = ({route, navigation}) => {
-    const media = route.params?.media ?? [];
+    const jobId = route.params?.jobId;
+    const [media, setMedia] = useState(route.params?.media ?? []);
+    useActiveScreenEffect(useCallback(() => {
+        if (!jobId) return;
+        const controller = new AbortController();
+        (async () => {
+            try {
+                const result = await providerApi.job({jobId, signal: controller.signal});
+                const items = (result?.job ?? result)?.media;
+                if (!controller.signal.aborted && Array.isArray(items)) {
+                    setMedia(items.filter(item => item.url && String(item.mime_type || '').toLowerCase().startsWith('image/')));
+                    setActiveIndex(null);
+                }
+            } catch (error) {
+                // Keep the existing gallery if the refresh fails.
+                if (!controller.signal.aborted && [401, 403, 404].includes(error.status)) {
+                    setMedia([]);
+                    setActiveIndex(null);
+                }
+            }
+        })();
+        return () => controller.abort();
+    }, [jobId]));
     const [activeIndex, setActiveIndex] = useState(null);
 
     const openViewer = (index) => {

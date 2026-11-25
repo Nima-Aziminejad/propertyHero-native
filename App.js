@@ -1,5 +1,5 @@
 import React, { useState, memo, useEffect,useCallback, useRef, } from 'react';
-import { View, ActivityIndicator,LogBox } from 'react-native';
+import { View, ActivityIndicator,LogBox,AppState } from 'react-native';
 import {useSelector,} from 'react-redux';
 import {selectToken,} from './src/store/reducers/authSlice';
 import {usePushNotifications,} from './src/hooks/usePushNotifications';
@@ -10,6 +10,7 @@ import { Provider, useDispatch } from 'react-redux';
 import { NavigationContainer } from '@react-navigation/native';
 import { store } from './src/store/store';
 import { loadStoredAuth } from './src/hooks/authBootstrap';
+import {refreshAuth} from './src/hooks/authRefresh';
 import MainAppStack from "./src/navigation/MainAppStack";
 
 
@@ -18,14 +19,14 @@ LogBox.ignoreLogs([
 ]);
 
 const FlashHost = memo(function FlashHost() {
-  const insets = useSafeAreaInsets();
+    const insets = useSafeAreaInsets();
 
-  return (
-      <FlashMessage
-          position="top"
-          statusBarHeight={insets.top || 0}
-      />
-  );
+    return (
+        <FlashMessage
+            position="top"
+            statusBarHeight={insets.top || 0}
+        />
+    );
 });
 
 function AppContent() {
@@ -34,6 +35,26 @@ function AppContent() {
     const navigationRef = useRef(null);
     const [navReady, setNavReady,] = useState(false);
     const navReadyRef = useRef(false);
+    const lastRoute = useRef(null);
+    const refreshOnNavigation = useCallback(() => {
+        const key = navigationRef.current?.getCurrentRoute()?.key;
+        if (key && key !== lastRoute.current) {
+            lastRoute.current = key;
+            if (store.getState().authSlice.token && !store.getState().authSlice.isLoading) {
+                void dispatch(refreshAuth());
+            }
+        }
+    }, [dispatch]);
+
+    useEffect(() => {
+        if (!token) return;
+        let previous = AppState.currentState;
+        const subscription = AppState.addEventListener('change', next => {
+            if (next === 'active' && previous !== 'active') void dispatch(refreshAuth());
+            previous = next;
+        });
+        return () => subscription.remove();
+    }, [dispatch, token]);
 
     useEffect(() => {
         dispatch(loadStoredAuth());
@@ -70,9 +91,11 @@ function AppContent() {
         >
             <NavigationContainer
                 ref={navigationRef}
+                onStateChange={refreshOnNavigation}
                 onReady={() => {
                     navReadyRef.current = true;
                     setNavReady(true);
+                    refreshOnNavigation();
                 }}
             >
                 <MainAppStack />
@@ -84,22 +107,22 @@ function AppContent() {
 }
 
 export default function App() {
-  const [fontsLoaded] = useFonts({
-    'Nunito-Bold': require('./src/assets/fonts/Nunito-Bold.ttf'),
-    'Nunito-Medium': require('./src/assets/fonts/Nunito-Medium.ttf'),
-  });
+    const [fontsLoaded] = useFonts({
+        'Nunito-Bold': require('./src/assets/fonts/Nunito-Bold.ttf'),
+        'Nunito-Medium': require('./src/assets/fonts/Nunito-Medium.ttf'),
+    });
 
-  if (!fontsLoaded) {
+    if (!fontsLoaded) {
+        return (
+            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+                <ActivityIndicator size="large" />
+            </View>
+        );
+    }
+
     return (
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator size="large" />
-        </View>
+        <Provider store={store}>
+            <AppContent />
+        </Provider>
     );
-  }
-
-  return (
-      <Provider store={store}>
-        <AppContent />
-      </Provider>
-  );
 }

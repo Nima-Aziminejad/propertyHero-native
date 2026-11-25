@@ -24,6 +24,12 @@ const withRoundedScreen = (Component) => {
     };
 };
 
+const RoundedCustomerProfile = withRoundedScreen(CustomerProfile);
+const RoundedEditCustomerProfile = withRoundedScreen(EditCustomerProfile);
+const RoundedBusinessDetails = withRoundedScreen(BusinessDetails);
+const RoundedAddressDetails = withRoundedScreen(AddressDetails);
+
+
 const CustomerStack =({ navigation })=>{
     return(
         <Stack.Navigator
@@ -40,7 +46,7 @@ const CustomerStack =({ navigation })=>{
         >
             <Stack.Screen
                 name="CustomerProfiles"
-                component={withRoundedScreen(CustomerProfile)}
+                component={RoundedCustomerProfile}
                 options={{
                     title: 'Profile',
                     ...(Platform.OS === 'ios' ? {
@@ -55,7 +61,7 @@ const CustomerStack =({ navigation })=>{
             />
             <Stack.Screen
                 name="EditCustomerProfile"
-                component={withRoundedScreen(EditCustomerProfile)}
+                component={RoundedEditCustomerProfile}
                 options={{
                     title: 'Edit Profile',
                     headerBackTitleVisible: false,
@@ -63,7 +69,7 @@ const CustomerStack =({ navigation })=>{
             />
             <Stack.Screen
                 name="BusinessDetails"
-                component={withRoundedScreen(BusinessDetails)}
+                component={RoundedBusinessDetails}
                 options={{
                     title: 'Business Details',
                     headerBackTitleVisible: false,
@@ -71,7 +77,7 @@ const CustomerStack =({ navigation })=>{
             />
             <Stack.Screen
                 name="AddressDetails"
-                component={withRoundedScreen(AddressDetails)}
+                component={RoundedAddressDetails}
                 options={{
                     title: 'Address Details',
                     headerBackTitleVisible: false,

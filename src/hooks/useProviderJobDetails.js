@@ -1,6 +1,6 @@
+import {useActiveScreenEffect} from './useActiveScreenEffect';
 import {
     useCallback,
-    useEffect,
     useState,
 } from 'react';
 import {showMessage} from 'react-native-flash-message';
@@ -84,7 +84,7 @@ const useProviderJobDetails = (jobId) => {
                     signal,
                 });
 
-                setBooking(result);
+                if (!signal?.aborted) setBooking(result);
             } catch (requestError) {
                 if (
                     requestError?.code
@@ -103,20 +103,20 @@ const useProviderJobDetails = (jobId) => {
                     getLoadError(requestError)
                 );
             } finally {
-                setLoading(false);
+                if (!signal?.aborted) setLoading(false);
             }
         },
         [jobId]
     );
 
-    useEffect(() => {
+    useActiveScreenEffect(useCallback(() => {
         const controller =
             new AbortController();
 
         fetchBooking(controller.signal);
 
         return () => controller.abort();
-    }, [fetchBooking]);
+    }, [fetchBooking]));
 
     const performLocationAction = useCallback(
         async ({

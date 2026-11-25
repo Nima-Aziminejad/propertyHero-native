@@ -1,3 +1,4 @@
+import {useActiveScreenEffect} from '../../hooks/useActiveScreenEffect';
 import React, {
     useCallback,
     useMemo,
@@ -10,7 +11,6 @@ import {
     View,
 } from 'react-native';
 import {
-    useFocusEffect,
     useNavigation,
 } from '@react-navigation/native';
 import {s} from 'react-native-size-matters';
@@ -38,23 +38,22 @@ const CustomerJobDetails = ({route}) => {
     const [loading, setLoading] = useState(!initialItem);
     const [error, setError] = useState(null);
 
-    const fetchJob = useCallback(async () => {
+    const fetchJob = useCallback(async (signal) => {
         if (!jobId) {
             setError('Job ID is missing.');
             setLoading(false);
             return;
         }
 
-        const controller = new AbortController();
         setLoading(true);
         setError(null);
 
         try {
             const result = await customerApi.job({
                 jobId,
-                signal: controller.signal,
+                signal,
             });
-            setJob(result?.job ?? result);
+            if (!signal?.aborted) setJob(result?.job ?? result);
         } catch (requestError) {
             if (
                 requestError?.code === 'REQUEST_ABORTED' ||
@@ -68,15 +67,15 @@ const CustomerJobDetails = ({route}) => {
                 'Unable to load service job details.'
             );
         } finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
-
-        return () => controller.abort();
     }, [jobId]);
 
-    useFocusEffect(
+    useActiveScreenEffect(
         useCallback(() => {
-            void fetchJob();
+            const controller = new AbortController();
+            void fetchJob(controller.signal);
+            return () => controller.abort();
         }, [fetchJob])
     );
 
@@ -112,8 +111,8 @@ const CustomerJobDetails = ({route}) => {
         });
     }, [navigation, jobId, job]);
     const handleViewPhotos = useCallback(() => {
-        navigation.navigate('CustomerJobMediaReview', {media,});
-    }, [navigation, media,]);
+        navigation.navigate('CustomerJobMediaReview', {media, jobId,});
+    }, [navigation, media, jobId,]);
 
     if (loading && !job) {
         return (
@@ -129,7 +128,7 @@ const CustomerJobDetails = ({route}) => {
                 <AppText variant="medium" style={styles.errorText}>
                     {error}
                 </AppText>
-                <AppButton title="Try Again" onPress={fetchJob} />
+                <AppButton title="Try Again" onPress={() => fetchJob()} />
             </View>
         );
     }
@@ -138,7 +137,7 @@ const CustomerJobDetails = ({route}) => {
         <View style={styles.container}>
             <ScrollView
                 showsVerticalScrollIndicator={false}
-                contentContainerStyle={styles.box}
+                contentContainerStyle={styles.boxJob}
             >
                 <View style={[styles.fistSection, styles.generalPadding]}>
                     <View style={styles.headerRow}>

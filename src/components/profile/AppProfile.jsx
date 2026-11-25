@@ -1,5 +1,7 @@
-import React from 'react';
-import {View, StyleSheet, Image, ScrollView, ActivityIndicator,} from 'react-native';
+import React, {useCallback, useState} from 'react';
+import {useDispatch} from 'react-redux';
+import {refreshAuth} from '../../hooks/authRefresh';
+import {View, StyleSheet, Image, ScrollView, ActivityIndicator, RefreshControl,} from 'react-native';
 import {s} from 'react-native-size-matters';
 import {Ionicons} from '@expo/vector-icons';
 import {sharedPaddingBottom, sharedPaddingHorizontal, sharedPaddingTop,} from '../../styles/sharedStyles';
@@ -36,6 +38,12 @@ const safeValue = (value) => {
 
 const AppProfile = ({user, role = '',}) => {
     const navigation = useNavigation();
+    const dispatch = useDispatch();
+    const [refreshing, setRefreshing] = useState(false);
+    const onRefresh = useCallback(async () => {
+        setRefreshing(true);
+        try { await dispatch(refreshAuth()); } finally { setRefreshing(false); }
+    }, [dispatch]);
     if (!user) {
         return (
             <View style={styles.loadingContainer}>
@@ -59,10 +67,11 @@ const AppProfile = ({user, role = '',}) => {
         .join(' ');
 
     return (
-        <View>
+        <View style={{flex: 1}}>
             <ScrollView
                 contentContainerStyle={styles.scrollContent}
                 showsVerticalScrollIndicator={false}
+                refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh}/>}
             >
                 <View style={styles.container}>
                     <View style={styles.box}>

@@ -1,4 +1,5 @@
-import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {useActiveScreenEffect} from '../../../hooks/useActiveScreenEffect';
+import React, {useCallback, useMemo, useRef, useState} from 'react';
 import {
     ActivityIndicator,
     Alert,
@@ -50,25 +51,28 @@ const CustomerQuoteCreate = ({navigation}) => {
     const addressTimerRef = useRef(null);
     const addressAbortRef = useRef(null);
 
-    useEffect(() => {
+    const addressEdited = useRef(false);
+    useActiveScreenEffect(useCallback(() => {
         const controller = new AbortController();
 
         (async () => {
             try {
                 const result = await customerApi.quoteMeta({signal: controller.signal});
+                if (controller.signal.aborted) return;
                 setServices(result.services);
+                setError(null);
 
-                if (result.defaultAddress) {
-                    setAddress(result.defaultAddress.address || '');
-                    setApartmentNumber(result.defaultAddress.apartment_number || '');
-                    setSelectedAddress(result.defaultAddress);
+                if (!addressEdited.current) {
+                    setAddress(result.defaultAddress?.address || '');
+                    setApartmentNumber(result.defaultAddress?.apartment_number || '');
+                    setSelectedAddress(result.defaultAddress || null);
                 }
             } catch (requestError) {
                 if (requestError?.name !== 'AbortError' && requestError?.code !== 'REQUEST_ABORTED') {
                     setError(requestError?.message || 'Unable to prepare the quote form.');
                 }
             } finally {
-                setLoading(false);
+                if (!controller.signal.aborted) setLoading(false);
             }
         })();
 
@@ -77,7 +81,7 @@ const CustomerQuoteCreate = ({navigation}) => {
             addressAbortRef.current?.abort();
             clearTimeout(addressTimerRef.current);
         };
-    }, []);
+    }, []));
 
     const selectedService = useMemo(
         () => services.find((service) => String(service.id) === String(serviceId)),
@@ -85,6 +89,7 @@ const CustomerQuoteCreate = ({navigation}) => {
     );
 
     const searchAddress = useCallback((value) => {
+        addressEdited.current = true;
         setAddress(value);
 
         if (selectedAddress && value !== selectedAddress.address) {
@@ -359,7 +364,7 @@ const CustomerQuoteCreate = ({navigation}) => {
                 <AppTextInput
                     value={apartmentNumber}
                     style={styles.address}
-                    onChangeText={setApartmentNumber}
+                    onChangeText={value => { addressEdited.current = true; setApartmentNumber(value); }}
                     placeholder="Optional"
                 />
 

@@ -1,4 +1,4 @@
-import React, {useMemo, useState} from 'react';
+import React, {useEffect, useMemo, useState} from 'react';
 import {
     KeyboardAvoidingView,
     Platform,
@@ -55,7 +55,7 @@ const BusinessDetails = ({navigation, route}) => {
     const dispatch = useDispatch();
     const [isSubmitting, setIsSubmitting] = useState(false);
 
-    const business = user?.businessDetails || route.params?.info || {};
+    const business = user ? user.businessDetails : route.params?.info;
 
     const defaultValues = useMemo(() => ({
         company_name: business?.company_name || '',
@@ -68,12 +68,17 @@ const BusinessDetails = ({navigation, route}) => {
         control,
         handleSubmit,
         setError,
+        reset,
         formState: {isDirty},
     } = useForm({
         resolver: yupResolver(schema),
         defaultValues,
         reValidateMode: 'onChange',
     });
+
+    useEffect(() => {
+        if (!isDirty && !isSubmitting) reset(defaultValues);
+    }, [defaultValues, isDirty, isSubmitting, reset]);
 
     const applyServerErrors = (errors) => {
         if (!errors || typeof errors !== 'object') {

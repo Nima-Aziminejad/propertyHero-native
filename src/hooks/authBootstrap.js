@@ -1,3 +1,4 @@
+import {refreshAuth} from './authRefresh';
 import {
     logout,
     setLoading,
@@ -54,7 +55,8 @@ export const loadStoredAuth =
             }
 
             setApiToken(session.token);
-            dispatch(setSession(session));
+            await dispatch(setSession(session));
+            await dispatch(refreshAuth());
         } catch (error) {
             console.error(
                 'Unable to restore auth session:',

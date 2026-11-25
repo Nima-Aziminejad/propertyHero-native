@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {useRef} from 'react';
 import {
     View,
     TouchableOpacity,
@@ -17,11 +17,36 @@ const AppActionSheet = ({
                             onClose,
                         }) => {
 
+    const pendingAction = useRef(null);
+    const isClosing = useRef(false);
+
+    const handleActionPress = (action) => {
+        if (isClosing.current || action.disabled) return;
+        isClosing.current = true;
+        pendingAction.current = action.onPress ?? null;
+        onClose?.();
+    };
+
+    const handleClose = () => {
+        if (isClosing.current) return;
+        isClosing.current = true;
+        pendingAction.current = null;
+        onClose?.();
+    };
+
+    const handleModalHide = () => {
+        const action = pendingAction.current;
+        pendingAction.current = null;
+        isClosing.current = false;
+        action?.();
+    };
+
     return (
         <Modal
             isVisible={visible}
-            onBackdropPress={onClose}
-            onBackButtonPress={onClose}
+            onBackdropPress={handleClose}
+            onBackButtonPress={handleClose}
+            onModalHide={handleModalHide}
             style={styles.modal}
             animationIn="slideInUp"
             animationOut="slideOutDown"
@@ -43,12 +68,10 @@ const AppActionSheet = ({
 
                     <TouchableOpacity
                         key={index}
-                        style={styles.action}
+                        style={[styles.action, action.disabled && {opacity: 0.5}]}
                         activeOpacity={0.7}
-                        onPress={() => {
-                            onClose?.();
-                            action.onPress?.();
-                        }}
+                        disabled={action.disabled}
+                        onPress={() => handleActionPress(action)}
                     >
                         {action.icon && (
                             <View style={styles.icon}>
@@ -74,7 +97,7 @@ const AppActionSheet = ({
 
                 <TouchableOpacity
                     style={styles.cancelButton}
-                    onPress={onClose}
+                    onPress={handleClose}
                 >
                     <AppText
                         variant="bold"

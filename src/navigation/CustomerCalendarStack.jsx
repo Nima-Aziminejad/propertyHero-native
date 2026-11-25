@@ -32,6 +32,16 @@ const withRoundedScreen = (Component) => {
     };
 };
 
+const RoundedCustomerHome = withRoundedScreen(CustomerHome);
+const RoundedCustomerBookingDetails = withRoundedScreen(CustomerBookingDetails);
+const RoundedCustomerJobDetails = withRoundedScreen(CustomerJobDetails);
+const RoundedCustomerJobTickets = withRoundedScreen(CustomerJobTickets);
+const RoundedCustomerCreateJobTicket = withRoundedScreen(CustomerCreateJobTicket);
+const RoundedSupportTicketConversation = withRoundedScreen(SupportTicketConversation);
+const RoundedJobComment = withRoundedScreen(JobComment);
+const RoundedCustomerJobMediaReview = withRoundedScreen(CustomerJobMediaReview);
+
+
 const CustomerCalendarStack = ({navigation}) => {
     return (
         <Stack.Navigator
@@ -52,7 +62,7 @@ const CustomerCalendarStack = ({navigation}) => {
         >
             <Stack.Screen
                 name="CustomerCalendarHome"
-                component={withRoundedScreen(CustomerHome)}
+                component={RoundedCustomerHome}
                 options={{
                     title: 'Calendar',
                     ...(Platform.OS === 'ios' ? {
@@ -68,7 +78,7 @@ const CustomerCalendarStack = ({navigation}) => {
 
             <Stack.Screen
                 name="CustomerBookingDetails"
-                component={withRoundedScreen(CustomerBookingDetails)}
+                component={RoundedCustomerBookingDetails}
                 options={{
                     title: 'Booking Details',
                     headerBackTitleVisible: false,
@@ -77,7 +87,7 @@ const CustomerCalendarStack = ({navigation}) => {
 
             <Stack.Screen
                 name="CustomerJobDetails"
-                component={withRoundedScreen(CustomerJobDetails)}
+                component={RoundedCustomerJobDetails}
                 options={{
                     title: 'Job Details',
                     headerBackTitleVisible: false,
@@ -86,22 +96,22 @@ const CustomerCalendarStack = ({navigation}) => {
 
             <Stack.Screen
                 name="CustomerJobTickets"
-                component={withRoundedScreen(CustomerJobTickets)}
+                component={RoundedCustomerJobTickets}
                 options={{title: 'Job Support Tickets'}}
             />
             <Stack.Screen
                 name="CustomerCreateJobTicket"
-                component={withRoundedScreen(CustomerCreateJobTicket)}
+                component={RoundedCustomerCreateJobTicket}
                 options={{title: 'Report an Issue'}}
             />
             <Stack.Screen
                 name="CustomerTicketDetails"
-                component={withRoundedScreen(SupportTicketConversation)}
+                component={RoundedSupportTicketConversation}
                 options={{title: 'Support Conversation'}}
             />
             <Stack.Screen
                 name="JobComment"
-                component={withRoundedScreen(JobComment)}
+                component={RoundedJobComment}
                 options={{
                     title: 'Rate Your Service',
                     headerBackTitleVisible: false,
@@ -109,7 +119,7 @@ const CustomerCalendarStack = ({navigation}) => {
             />
             <Stack.Screen
                 name="CustomerJobMediaReview"
-                component={withRoundedScreen(CustomerJobMediaReview)}
+                component={RoundedCustomerJobMediaReview}
                 options={{
                     title: 'Job Photos',
                 }}

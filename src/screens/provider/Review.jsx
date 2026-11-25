@@ -1,4 +1,5 @@
-import React, {useCallback, useEffect, useMemo, useState,} from 'react';
+import {useActiveScreenEffect} from '../../hooks/useActiveScreenEffect';
+import React, {useCallback, useMemo, useState,} from 'react';
 import {ActivityIndicator, FlatList, Image, RefreshControl, StyleSheet, TouchableOpacity, View,} from 'react-native';
 import {Ionicons,} from '@expo/vector-icons';
 import {s,} from 'react-native-size-matters';
@@ -114,13 +115,13 @@ const formatReviewDate = (date) => {
     }
 
     return parsedDate.toLocaleDateString(
-            'en-AU',
-            {
-                year: 'numeric',
-                month: '2-digit',
-                day: '2-digit',
-            }
-        );
+        'en-AU',
+        {
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+        }
+    );
 };
 
 
@@ -277,7 +278,7 @@ const Review = () => {
         );
 
 
-    useEffect(() => {
+    useActiveScreenEffect(useCallback(() => {
         const controller =
             new AbortController();
 
@@ -288,7 +289,7 @@ const Review = () => {
         return () => {
             controller.abort();
         };
-    }, [loadReviews]);
+    }, [loadReviews]));
 
 
     const handleRefresh =

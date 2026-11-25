@@ -1,3 +1,4 @@
+import {useActiveScreenEffect} from '../../../hooks/useActiveScreenEffect';
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {
     ActivityIndicator,
@@ -8,7 +9,6 @@ import {
     View,
 } from 'react-native';
 import {Feather} from '@expo/vector-icons';
-import {useFocusEffect} from '@react-navigation/native';
 import {s, vs} from 'react-native-size-matters';
 
 import {customerApi} from '../../../api';
@@ -98,7 +98,7 @@ const CustomerQuoteList = ({navigation}) => {
         }
     }, [search]);
 
-    useFocusEffect(
+    useActiveScreenEffect(
         useCallback(() => {
             loadQuotes();
             return () => requestRef.current?.abort();

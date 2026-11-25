@@ -11,6 +11,14 @@ export const styles = StyleSheet.create({
     },
     box:{
         flexGrow: 1,
+        paddingHorizontal: s(14),
+        paddingTop: s(8),
+        paddingBottom: sharedPaddingBottom + s(50),
+        gap: s(0),
+        backgroundColor:AppColors.lightGray,
+    },
+    boxJob:{
+        flexGrow: 1,
         paddingHorizontal: s(0),
         paddingTop: s(0),
         paddingBottom: sharedPaddingBottom + s(50),

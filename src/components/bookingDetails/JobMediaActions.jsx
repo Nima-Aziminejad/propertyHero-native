@@ -23,7 +23,7 @@ const JobMediaActions = ({
                              jobId,
                              onUploaded,
                              onReviewMedia,
-}) => {
+                         }) => {
     const [visible, setVisible] = useState(false);
     const [uploading, setUploading] = useState(false);
     const uploadingRef = useRef(false);
@@ -118,8 +118,6 @@ const JobMediaActions = ({
     );
 
     const pickFromGallery = useCallback(async () => {
-        setVisible(false);
-
         try {
             const permission =
                 await ImagePicker
@@ -173,8 +171,6 @@ const JobMediaActions = ({
     ]);
 
     const takePhoto = useCallback(async () => {
-        setVisible(false);
-
         try {
             const permission =
                 await ImagePicker
@@ -226,19 +222,12 @@ const JobMediaActions = ({
         showErrorMessage,
     ]);
 
-    const reviewMedia =
-        useCallback(() => {
-            setVisible(false);
-
-            onReviewMedia?.(
-                mediaList
-            );
-        }, [
-            mediaList,
-            onReviewMedia,
-        ]);
     const mediaList = Array.isArray(media) ? media : [];
     const mediaCount = mediaList.length;
+
+    const reviewMedia = useCallback(() => {
+        onReviewMedia?.(mediaList);
+    }, [mediaList, onReviewMedia]);
     const actions = [
         ...(mediaCount > 0
             ? [{

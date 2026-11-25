@@ -91,6 +91,8 @@ const EditCustomerProfile = ({navigation}) => {
         handleSubmit,
         setError,
         setValue,
+        reset,
+        getValues,
         watch,
         formState: {errors, isDirty},
     } = useForm({
@@ -98,6 +100,21 @@ const EditCustomerProfile = ({navigation}) => {
         reValidateMode: 'onChange',
         defaultValues,
     });
+
+    useEffect(() => {
+        if (isDirty || isSubmitting) return;
+        if (getValues('address') !== defaultValues.address || getValues('google_place_id') !== defaultValues.google_place_id) {
+            suppressNextSearchRef.current = true;
+        }
+        searchAbortRef.current?.abort();
+        detailsAbortRef.current?.abort();
+        setIsSearching(false);
+        setIsResolvingAddress(false);
+        setSuggestions([]);
+        setShowSuggestions(false);
+        setSelectedAddress(initialAddress);
+        reset(defaultValues);
+    }, [defaultValues, initialAddress, isDirty, isSubmitting, reset, getValues]);
 
     const addressQuery = watch('address');
     const selectedPlaceId = watch('google_place_id');
@@ -144,6 +161,7 @@ const EditCustomerProfile = ({navigation}) => {
                     signal: controller.signal,
                 });
 
+                if (controller.signal.aborted) return;
                 setSuggestions(results);
                 setShowSuggestions(true);
             } catch (error) {

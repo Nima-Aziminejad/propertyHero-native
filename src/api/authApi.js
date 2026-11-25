@@ -170,11 +170,13 @@ export const authApi = {
         return session;
     },
 
-    me: async () => {
+    me: async ({signal} = {}) => {
         const data = await request(
             '/auth/me',
             {
                 method: 'GET',
+                signal,
+                headers: {'Cache-Control': 'no-cache'},
             }
         );
 

@@ -1,3 +1,4 @@
+import {useActiveScreenEffect} from '../../hooks/useActiveScreenEffect';
 
 import React, {useCallback, useState} from 'react';
 import {
@@ -7,7 +8,6 @@ import {
     StyleSheet,
     View,
 } from 'react-native';
-import {useFocusEffect} from '@react-navigation/native';
 import {MaterialCommunityIcons} from '@expo/vector-icons';
 import {s, vs} from 'react-native-size-matters';
 
@@ -220,7 +220,7 @@ export default function CustomerJobTickets({route, navigation}) {
     const [error, setError] = useState('');
     const [refreshKey, setRefreshKey] = useState(0);
 
-    useFocusEffect(
+    useActiveScreenEffect(
         useCallback(() => {
             let active = true;
 

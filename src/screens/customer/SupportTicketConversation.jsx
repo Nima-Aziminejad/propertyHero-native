@@ -1,3 +1,4 @@
+import {useActiveScreenEffect} from '../../hooks/useActiveScreenEffect';
 
 import React, {useCallback, useState} from 'react';
 import {
@@ -13,7 +14,6 @@ import {
     TextInput,
     View,
 } from 'react-native';
-import {useFocusEffect} from '@react-navigation/native';
 import {MaterialCommunityIcons} from '@expo/vector-icons';
 import {File} from 'expo-file-system';
 import * as ImagePicker from 'expo-image-picker';
@@ -215,7 +215,7 @@ export default function SupportTicketConversation({
         }
     }, [api, ticketId]);
 
-    useFocusEffect(
+    useActiveScreenEffect(
         useCallback(() => {
             let active = true;
 

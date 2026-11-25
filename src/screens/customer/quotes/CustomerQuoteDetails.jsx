@@ -1,4 +1,5 @@
-import React, {useCallback, useMemo, useState} from 'react';
+import {useActiveScreenEffect} from '../../../hooks/useActiveScreenEffect';
+import React, {useCallback, useMemo, useRef, useState} from 'react';
 import {
     ActivityIndicator,
     Image,
@@ -13,7 +14,6 @@ import {
 } from 'react-native';
 
 import {Feather} from '@expo/vector-icons';
-import {useFocusEffect} from '@react-navigation/native';
 import {s, vs} from 'react-native-size-matters';
 import RenderHtml from 'react-native-render-html';
 import {showMessage} from 'react-native-flash-message';
@@ -279,7 +279,9 @@ const CustomerQuoteDetails = ({route,}) => {
     const [counterConditions, setCounterConditions,] = useState('');
     const [rejectReason, setRejectReason,] = useState('');
 
-    const loadQuote = useCallback(async () => {
+    const quoteRequestId = useRef(0);
+    const loadQuote = useCallback(async (signal) => {
+            const requestId = ++quoteRequestId.current;
             if (!quoteId) {
                 setError('Quote ID is missing.');
                 setLoading(false);
@@ -287,19 +289,21 @@ const CustomerQuoteDetails = ({route,}) => {
             }
             setError(null);
             try {
-                const data = await customerApi.quote({quoteId,});
-                setQuote(data);
+                const data = await customerApi.quote({quoteId, signal});
+                if (!signal?.aborted && requestId === quoteRequestId.current) setQuote(data);
             } catch (requestError) {
-                setError(requestError?.message || 'Unable to load this quote.');
+                if (!signal?.aborted && requestId === quoteRequestId.current) setError(requestError?.message || 'Unable to load this quote.');
             } finally {
-                setLoading(false);
+                if (!signal?.aborted && requestId === quoteRequestId.current) setLoading(false);
             }
 
         }, [quoteId]
     );
-    useFocusEffect(useCallback(() => {
+    useActiveScreenEffect(useCallback(() => {
             setLoading(true);
-            loadQuote();
+            const controller = new AbortController();
+            void loadQuote(controller.signal);
+            return () => controller.abort();
         }, [loadQuote])
     );
 
@@ -525,7 +529,7 @@ const CustomerQuoteDetails = ({route,}) => {
 
                 <AppButton
                     title="Try Again"
-                    onPress={loadQuote}
+                    onPress={() => loadQuote()}
                     style={styles.retryButton}
                 />
 
@@ -651,7 +655,7 @@ const CustomerQuoteDetails = ({route,}) => {
                             </View>
                             <View style={{flex: 1}}>
                                 <AppText variant="bold"
-                                    style={styles.lastProposalTitle}
+                                         style={styles.lastProposalTitle}
                                 >
                                     Last Provided Quote
                                 </AppText>
@@ -748,43 +752,43 @@ const CustomerQuoteDetails = ({route,}) => {
 
                     {
                         Array.isArray(quote.messages) && quote.messages.length ? (
-                        quote.messages.map(
-                            (message) => (
-                                <TimelineItem
-                                    key={message.id}
-                                    item={message}
-                                />
+                            quote.messages.map(
+                                (message) => (
+                                    <TimelineItem
+                                        key={message.id}
+                                        item={message}
+                                    />
+                                )
                             )
-                        )
 
-                    ) : (
+                        ) : (
 
-                        <View
-                            style={
-                                styles.waitingBox
-                            }
-                        >
-                            <Feather
-                                name="clock"
-                                size={20}
-                                color={
-                                    AppColors.medGray
-                                }
-                            />
-
-                            <AppText
+                            <View
                                 style={
-                                    styles.waitingText
+                                    styles.waitingBox
                                 }
                             >
-                                Property Hero is
-                                reviewing your request.
-                                The quote will appear
-                                here when it is ready.
-                            </AppText>
-                        </View>
+                                <Feather
+                                    name="clock"
+                                    size={20}
+                                    color={
+                                        AppColors.medGray
+                                    }
+                                />
 
-                    )}
+                                <AppText
+                                    style={
+                                        styles.waitingText
+                                    }
+                                >
+                                    Property Hero is
+                                    reviewing your request.
+                                    The quote will appear
+                                    here when it is ready.
+                                </AppText>
+                            </View>
+
+                        )}
 
                 </View>
 

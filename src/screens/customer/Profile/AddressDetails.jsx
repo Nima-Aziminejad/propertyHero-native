@@ -1,4 +1,4 @@
-import React, {useMemo, useState} from 'react';
+import React, {useEffect, useMemo, useState} from 'react';
 import {ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View} from 'react-native';
 import {useDispatch, useSelector} from 'react-redux';
 import {Ionicons} from '@expo/vector-icons';
@@ -22,6 +22,12 @@ const AddressDetails = () => {
     );
     const [selectedId, setSelectedId] = useState(defaultId);
     const [isSaving, setIsSaving] = useState(false);
+    useEffect(() => {
+        setSelectedId(defaultId);
+    }, [defaultId]);
+    useEffect(() => {
+        if (!addresses.some(address => address.id === selectedId)) setSelectedId(defaultId);
+    }, [addresses, selectedId, defaultId]);
 
     const selectedAddress = addresses.find((address) => address.id === selectedId);
     const selectedIsDefault = !!selectedAddress?.is_default;

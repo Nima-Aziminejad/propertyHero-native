@@ -7,6 +7,7 @@ import {
     View,
 } from 'react-native';
 
+import {useActiveScreenEffect} from '../../hooks/useActiveScreenEffect';
 import Modal from 'react-native-modal';
 import {Feather,} from '@expo/vector-icons';
 import {s,} from 'react-native-size-matters';
@@ -303,7 +304,7 @@ const SingleChoice = ({value, options, disabled, onChange,}) => {
                         key={option.value}
                         label={option.label}
                         selected={
-                        value === option.value}
+                            value === option.value}
                         disabled={disabled}
                         onPress={() => onChange(option.value)}
                     />
@@ -502,8 +503,10 @@ const BookingInsight = ({route, navigation,}) => {
             []
         );
 
+    const draftRef = useRef({form, insight});
+    draftRef.current = {form, insight};
     const loadInsight =
-        useCallback(async () => {
+        useCallback(async (signal) => {
             if (!jobId) {
                 showMessage({
                     message:
@@ -515,10 +518,16 @@ const BookingInsight = ({route, navigation,}) => {
                 return;
             }
 
+            const snapshot = draftRef.current;
+            if (actionRef.current || JSON.stringify(snapshot.form) !== JSON.stringify(normaliseForm(snapshot.insight))) {
+                setLoading(false);
+                return;
+            }
             setLoading(true);
 
             try {
-                const response = await providerApi.getBookingInsight({jobId,});
+                const response = await providerApi.getBookingInsight({jobId, signal});
+                if (signal?.aborted || actionRef.current || draftRef.current.form !== snapshot.form) return;
 
                 const result = resolveResponseData(response);
 
@@ -528,6 +537,7 @@ const BookingInsight = ({route, navigation,}) => {
                 setInsight(result);
                 setForm(normaliseForm(result));
             } catch (error) {
+                if (signal?.aborted) return;
                 showMessage({
                     message: error?.data?.message || error?.message || 'Unable to load the property assessment.',
                     type: 'danger',
@@ -535,13 +545,15 @@ const BookingInsight = ({route, navigation,}) => {
                     duration: 4000,
                 });
             } finally {
-                setLoading(false);
+                if (!signal?.aborted) setLoading(false);
             }
         }, [jobId]);
 
-    React.useEffect(() => {
-        void loadInsight();
-    }, [loadInsight]);
+    useActiveScreenEffect(useCallback(() => {
+        const controller = new AbortController();
+        void loadInsight(controller.signal);
+        return () => controller.abort();
+    }, [loadInsight]));
 
     const validateCompletion =
         useCallback(() => {

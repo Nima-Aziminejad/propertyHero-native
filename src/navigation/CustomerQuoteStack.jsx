@@ -27,6 +27,11 @@ const withRoundedScreen = (Component) => {
     };
 };
 
+const RoundedCustomerQuoteList = withRoundedScreen(CustomerQuoteList);
+const RoundedCustomerQuoteCreate = withRoundedScreen(CustomerQuoteCreate);
+const RoundedCustomerQuoteDetails = withRoundedScreen(CustomerQuoteDetails);
+
+
 const CustomerQuoteStack = ({navigation}) => (
     <Stack.Navigator
         screenOptions={{
@@ -42,7 +47,7 @@ const CustomerQuoteStack = ({navigation}) => (
     >
         <Stack.Screen
             name="CustomerQuoteList"
-            component={withRoundedScreen(CustomerQuoteList)}
+            component={RoundedCustomerQuoteList}
             options={{
                 title: 'Quotes',
                 ...(Platform.OS === 'ios' ? {
@@ -58,7 +63,7 @@ const CustomerQuoteStack = ({navigation}) => (
 
         <Stack.Screen
             name="CustomerQuoteCreate"
-            component={withRoundedScreen(CustomerQuoteCreate)}
+            component={RoundedCustomerQuoteCreate}
             options={{
                 title: 'Request a Quote',
                 headerBackTitleVisible: false,
@@ -67,7 +72,7 @@ const CustomerQuoteStack = ({navigation}) => (
 
         <Stack.Screen
             name="CustomerQuoteDetails"
-            component={withRoundedScreen(CustomerQuoteDetails)}
+            component={RoundedCustomerQuoteDetails}
             options={{
                 title: 'Quote Details',
                 headerBackTitleVisible: false,

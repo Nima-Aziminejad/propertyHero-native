@@ -1,3 +1,4 @@
+import {useActiveScreenEffect} from '../../hooks/useActiveScreenEffect';
 import React, {
     useCallback,
     useState,
@@ -8,7 +9,6 @@ import {
     StyleSheet,
     View,
 } from 'react-native';
-import {useFocusEffect} from '@react-navigation/native';
 import {s} from 'react-native-size-matters';
 
 import {customerApi} from '../../api';
@@ -37,24 +37,23 @@ const CustomerBookingDetails = ({route}) => {
     const [loading, setLoading] = useState(!initialItem);
     const [error, setError] = useState(null);
 
-    const fetchBooking = useCallback(async () => {
+    const fetchBooking = useCallback(async (signal) => {
         if (!bookingId) {
             setError('Booking ID is missing.');
             setLoading(false);
             return;
         }
 
-        const controller = new AbortController();
         setLoading(true);
         setError(null);
 
         try {
             const result = await customerApi.booking({
                 bookingId,
-                signal: controller.signal,
+                signal,
             });
 
-            setBooking(result?.booking ?? result);
+            if (!signal?.aborted) setBooking(result?.booking ?? result);
         } catch (requestError) {
             if (
                 requestError?.code === 'REQUEST_ABORTED' ||
@@ -68,15 +67,15 @@ const CustomerBookingDetails = ({route}) => {
                 'Unable to load booking details.'
             );
         } finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
-
-        return () => controller.abort();
     }, [bookingId]);
 
-    useFocusEffect(
+    useActiveScreenEffect(
         useCallback(() => {
-            void fetchBooking();
+            const controller = new AbortController();
+            void fetchBooking(controller.signal);
+            return () => controller.abort();
         }, [fetchBooking])
     );
 
@@ -94,7 +93,7 @@ const CustomerBookingDetails = ({route}) => {
                 <AppText variant="medium" style={styles.errorText}>
                     {error}
                 </AppText>
-                <AppButton title="Try Again" onPress={fetchBooking} />
+                <AppButton title="Try Again" onPress={() => fetchBooking()} />
             </View>
         );
     }

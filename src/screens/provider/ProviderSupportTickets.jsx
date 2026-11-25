@@ -1,3 +1,4 @@
+import {useActiveScreenEffect} from '../../hooks/useActiveScreenEffect';
 import React, {useCallback, useRef, useState} from 'react';
 import {
     ActivityIndicator,
@@ -7,7 +8,6 @@ import {
     StyleSheet,
     View,
 } from 'react-native';
-import {useFocusEffect} from '@react-navigation/native';
 import {MaterialCommunityIcons} from '@expo/vector-icons';
 import {s, vs} from 'react-native-size-matters';
 
@@ -208,7 +208,7 @@ export default function ProviderSupportTickets({navigation}) {
         }
     }, []);
 
-    useFocusEffect(
+    useActiveScreenEffect(
         useCallback(() => {
             const controller = new AbortController();
             void fetchTickets({signal: controller.signal});

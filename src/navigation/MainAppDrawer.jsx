@@ -42,6 +42,19 @@ const withRoundedScreen = (Component) => {
     };
 };
 
+const RoundedAdminHome = withRoundedScreen(AdminHome);
+const RoundedAdminProfile = withRoundedScreen(AdminProfile);
+const RoundedProviderStack = withRoundedScreen(ProviderStack);
+const RoundedProviderSupportStack = withRoundedScreen(ProviderSupportStack);
+const RoundedProviderProfile = withRoundedScreen(ProviderProfile);
+const RoundedReview = withRoundedScreen(Review);
+const RoundedBillingOverview = withRoundedScreen(BillingOverview);
+const RoundedNotification = withRoundedScreen(Notification);
+const RoundedCustomerStack = withRoundedScreen(CustomerStack);
+const RoundedCustomerNotification = withRoundedScreen(CustomerNotification);
+const RoundedUnauthorizedScreen = withRoundedScreen(UnauthorizedScreen);
+
+
 const RoundedLinkEmail = withRoundedScreen(CustomerLinkEmail);
 
 export default function MainAppDrawer() {
@@ -114,13 +127,13 @@ export default function MainAppDrawer() {
                 <>
                     <Drawer.Screen
                         name="AdminHome"
-                        component={withRoundedScreen(AdminHome)}
+                        component={RoundedAdminHome}
                         options={{title: 'Home'}}
                     />
 
                     <Drawer.Screen
                         name="AdminProfile"
-                        component={withRoundedScreen(AdminProfile)}
+                        component={RoundedAdminProfile}
                         options={{title: 'Profile'}}
                     />
                 </>
@@ -130,7 +143,7 @@ export default function MainAppDrawer() {
                 <>
                     <Drawer.Screen
                         name="ProviderHome"
-                        component={withRoundedScreen(ProviderStack)}
+                        component={RoundedProviderStack}
                         options={{
                             title: 'Dashboard',
                             headerShown: false,
@@ -138,27 +151,27 @@ export default function MainAppDrawer() {
                     />
                     <Drawer.Screen
                         name="ProviderSupport"
-                        component={withRoundedScreen(ProviderSupportStack)}
+                        component={RoundedProviderSupportStack}
                         options={{title: 'Support Tickets', headerShown: false}}
                     />
                     <Drawer.Screen
                         name="ProviderProfile"
-                        component={withRoundedScreen(ProviderProfile)}
+                        component={RoundedProviderProfile}
                         options={{ title: 'Profile' }}
                     />
                     <Drawer.Screen
                         name="ProviderReview"
-                        component={withRoundedScreen(Review)}
+                        component={RoundedReview}
                         options={{ title: 'Review' }}
                     />
                     <Drawer.Screen
                         name="ProviderBillingOverview"
-                        component={withRoundedScreen(BillingOverview)}
+                        component={RoundedBillingOverview}
                         options={{ title: 'Billing Overview' }}
                     />
                     <Drawer.Screen
                         name="ProviderNotification"
-                        component={withRoundedScreen(Notification)}
+                        component={RoundedNotification}
                         options={{ title: 'Notification' }}
                     />
                 </>
@@ -184,7 +197,7 @@ export default function MainAppDrawer() {
                     />
                     <Drawer.Screen
                         name="CustomerProfile"
-                        component={withRoundedScreen(CustomerStack)}
+                        component={RoundedCustomerStack}
                         options={{
                             title: 'Profile',
                             headerShown: false,
@@ -192,7 +205,7 @@ export default function MainAppDrawer() {
                     />
                     <Drawer.Screen
                         name="CustomerNotification"
-                        component={withRoundedScreen(CustomerNotification)}
+                        component={RoundedCustomerNotification}
                         options={{ title: 'Notification' }}
                     />
                     {canLinkEmail && <Drawer.Screen name="CustomerLinkEmail" component={RoundedLinkEmail} options={{ title: 'Link Email' }} />}
@@ -201,7 +214,7 @@ export default function MainAppDrawer() {
 
             <Drawer.Screen
                 name="Unauthorized"
-                component={withRoundedScreen(UnauthorizedScreen)}
+                component={RoundedUnauthorizedScreen}
                 options={{ title: 'Access' }}
             />
         </Drawer.Navigator>
