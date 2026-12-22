@@ -517,7 +517,7 @@ const AgendaListCalender = ({
             onNeedMonth(
                 parsed.year,
                 parsed.month,
-                false
+                true
             );
         },
         [onNeedMonth]

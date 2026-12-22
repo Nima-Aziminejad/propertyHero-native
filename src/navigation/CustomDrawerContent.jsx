@@ -4,7 +4,6 @@ import {
     StyleSheet,
     Image,
     TouchableOpacity,
-    ActivityIndicator,
 } from 'react-native';
 import {deactivatePushNotifications,} from '../services/pushNotificationService';
 import { DrawerContentScrollView } from '@react-navigation/drawer';
@@ -14,6 +13,8 @@ import { s } from 'react-native-size-matters';
 
 import AppSafeView from '../components/views/AppSafeView';
 import AppText from '../components/texts/AppText';
+import AccountDeletionModal from '../components/modals/AccountDeletionModal';
+import Constants from 'expo-constants';
 
 import {
     selectAuthUser,
@@ -82,6 +83,8 @@ export default function CustomDrawerContent(props) {
 
     const [isLoggingOut, setIsLoggingOut] =
         useState(false);
+
+    const [deleteVisible, setDeleteVisible] = useState(false);
 
     const activeRouteName =
         state?.routeNames?.[state?.index];
@@ -161,40 +164,55 @@ export default function CustomDrawerContent(props) {
                             activeRouteName={activeRouteName}
                         />
                     ))}
+
+                    <TouchableOpacity
+                        style={[
+                            styles.menuItem,
+                            isLoggingOut &&
+                            styles.disabledButton,
+                        ]}
+                        onPress={handleLogout}
+                        activeOpacity={0.7}
+                        disabled={isLoggingOut}
+                    >
+                        <Feather
+                            name="log-out"
+                            size={s(20)}
+                            color={AppColors.second}
+                        />
+
+                        <AppText
+                            variant="medium"
+                            style={[
+                                styles.menuText,
+                                {
+                                    color: AppColors.second,
+                                },
+                            ]}
+                        >
+                            {isLoggingOut
+                                ? 'Logging out...'
+                                : 'Logout'}
+                        </AppText>
+                    </TouchableOpacity>
                 </View>
 
-                <TouchableOpacity
-                    style={[
-                        styles.menuItem,
-                        styles.logoutButton,
-                        isLoggingOut &&
-                        styles.disabledButton,
-                    ]}
-                    onPress={handleLogout}
-                    activeOpacity={0.7}
-                    disabled={isLoggingOut}
-                >
-                    <Feather
-                        name="log-out"
-                        size={s(20)}
-                        color={AppColors.second}
-                    />
-
-                    <AppText
-                        variant="medium"
-                        style={[
-                            styles.menuText,
-                            {
-                                color: AppColors.second,
-                            },
-                        ]}
+                <View style={styles.footer}>
+                    <View style={styles.line} />
+                    <TouchableOpacity
+                        style={[styles.menuItem, styles.deleteButton]}
+                        accessibilityRole="button"
+                        disabled={isLoggingOut}
+                        onPress={() => setDeleteVisible(true)}
+                        activeOpacity={0.7}
                     >
-                        {isLoggingOut
-                            ? 'Logging out...'
-                            : 'Logout'}
-                    </AppText>
-                </TouchableOpacity>
+                        <Feather name="trash-2" size={s(20)} color={AppColors.red} />
+                        <AppText style={[styles.menuText, styles.deleteText]}>Request Account Deletion</AppText>
+                    </TouchableOpacity>
+                    <AppText style={styles.version}>Version {Constants.expoConfig?.version ?? '1.0.0'}</AppText>
+                </View>
             </DrawerContentScrollView>
+            <AccountDeletionModal visible={deleteVisible} onClose={() => setDeleteVisible(false)} />
         </AppSafeView>
     );
 }
@@ -207,6 +225,7 @@ const styles = StyleSheet.create({
 
     container: {
         flexGrow: 1,
+        justifyContent: 'space-between',
         paddingHorizontal: sharedPaddingHorizontal,
         paddingTop: s(5),
         paddingBottom: s(15),
@@ -272,6 +291,10 @@ const styles = StyleSheet.create({
 
 
 
+    footer: { marginTop: s(20) },
+    deleteButton: { backgroundColor: '#FDF1F0' },
+    deleteText: { color: AppColors.red, flex: 1 },
+    version: { textAlign: 'center', color: '#999CB5', fontSize: s(11), marginTop: s(8) },
     disabledButton: {
         opacity: 0.6,
     },

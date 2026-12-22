@@ -51,6 +51,10 @@ const normalizeLoginResponse = (data) => {
 };
 
 export const authApi = {
+    getAccountDeletion: () => request('/auth/account-deletion'),
+    requestAccountDeletion: () => request('/auth/account-deletion', {
+        method: 'POST', body: JSON.stringify({ confirmed: true }),
+    }),
     requestLinkedAppleEmail: ({ idToken, email, consent }) => request('/auth/apple-account-link/request', {
         method: 'POST', body: JSON.stringify({ id_token: idToken, email, consent }),
     }),
