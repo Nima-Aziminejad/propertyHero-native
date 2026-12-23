@@ -12,7 +12,9 @@ import { store } from './src/store/store';
 import { loadStoredAuth } from './src/hooks/authBootstrap';
 import {refreshAuth} from './src/hooks/authRefresh';
 import MainAppStack from "./src/navigation/MainAppStack";
-
+import {
+    useAppleCredentialRevocation,
+} from './src/hooks/useAppleCredentialRevocation';
 
 LogBox.ignoreLogs([
     'InteractionManager has been deprecated',
@@ -32,6 +34,7 @@ const FlashHost = memo(function FlashHost() {
 function AppContent() {
     const dispatch = useDispatch();
     const token = useSelector(selectToken);
+    useAppleCredentialRevocation();
     const navigationRef = useRef(null);
     const [navReady, setNavReady,] = useState(false);
     const navReadyRef = useRef(false);
@@ -45,6 +48,7 @@ function AppContent() {
             }
         }
     }, [dispatch]);
+
 
     useEffect(() => {
         if (!token) return;

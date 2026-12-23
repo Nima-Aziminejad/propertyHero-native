@@ -419,7 +419,8 @@ const BookingDetails = ({route}) => {
         workStatus ===
         WORK_STATUS_COMPLETED;
 
-    const jobIsToday =
+    const reviewSimulation = booking.release_demo === true && booking.review_simulation === true;
+    const jobIsToday = reviewSimulation ||
         booking.schedule?.date ===
         getTodayYMD();
 
@@ -477,6 +478,15 @@ const BookingDetails = ({route}) => {
                 />
 
                 <View style={styles.card}>
+                    {booking.release_demo === true && (
+                        <View style={styles.jobPermissionBox}>
+                            <AppText variant="medium" style={styles.jobPermissionText}>
+                                {reviewSimulation
+                                    ? 'Demo job: date and location are simulated. No real service or payment.'
+                                    : 'Test job: real GPS and scheduled date required. No real service or payment.'}
+                            </AppText>
+                        </View>
+                    )}
                     <CustomerProfile
                         customer={
                             booking.customer
@@ -575,6 +585,7 @@ const BookingDetails = ({route}) => {
             </View>
 
             <PauseJobModal
+                reviewSimulation={reviewSimulation}
                 visible={showPauseModal}
                 loading={
                     clockAction === 'pause'

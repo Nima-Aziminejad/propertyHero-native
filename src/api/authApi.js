@@ -1,6 +1,8 @@
 import {
     request,
     setApiToken,
+    isReviewEmail,
+    REVIEW_TOKEN_PREFIX,
 } from './client';
 
 const normalizeToken = (token) => {
@@ -34,6 +36,7 @@ const normalizeLoginResponse = (data) => {
         expiresAt:
             data?.expires_at ||
             null,
+        appleUserId: data?.apple_user_id || null,
 
         abilities:
             Array.isArray(data?.abilities)
@@ -51,6 +54,40 @@ const normalizeLoginResponse = (data) => {
 };
 
 export const authApi = {
+    captureAppleAuthorization: async ({idToken, authorizationCode,}) => {
+        const baseUrl = process.env.EXPO_PUBLIC_API_BASE_URL || '';
+        if (!baseUrl.startsWith('https://')) {
+            throw new Error('Apple authorization capture requires HTTPS.');
+        }
+        const controller = new AbortController();
+        const timeout = setTimeout(
+            () => controller.abort(),
+            30000
+        );
+        try {
+            const response = await request(
+                '/auth/apple/authorization',
+                {
+                    method: 'POST',
+                    signal: controller.signal,
+                    body: JSON.stringify({
+                        id_token: idToken,
+                        authorization_code: authorizationCode,
+                    }),
+                }
+            );
+
+            if (response?.success !== true) {
+                throw new Error(
+                    'Apple authorization was not captured.'
+                );
+            }
+
+            return response;
+        } finally {
+            clearTimeout(timeout);
+        }
+    },
     getAccountDeletion: () => request('/auth/account-deletion'),
     requestAccountDeletion: () => request('/auth/account-deletion', {
         method: 'POST', body: JSON.stringify({ confirmed: true }),
@@ -142,6 +179,7 @@ export const authApi = {
             '/auth/login',
             {
                 method: 'POST',
+                reviewLogin: isReviewEmail(email),
 
                 body: JSON.stringify({
                     email,
@@ -165,6 +203,10 @@ export const authApi = {
             throw new Error(
                 'Login succeeded, but user was not returned.'
             );
+        }
+
+        if (isReviewEmail(email) !== session.token.startsWith(REVIEW_TOKEN_PREFIX)) {
+            throw new Error('The login response came from the wrong environment.');
         }
 
         setApiToken(

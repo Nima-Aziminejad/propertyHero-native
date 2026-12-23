@@ -8,6 +8,7 @@ import {
     KeyboardAvoidingView,
     ScrollView,
     Platform,
+    TouchableOpacity,
 } from 'react-native';
 
 import { s, vs } from 'react-native-size-matters';
@@ -49,6 +50,7 @@ import { IS_IOS } from '../../constants/constants';
 
 import { setSession } from '../../store/reducers/authSlice';
 import { authApi } from '../../api';
+import {openPrivacyPolicy, openAccountDeletionPage,} from '../../services/publicWebsiteLinks';
 
 /*
 |--------------------------------------------------------------------------
@@ -326,6 +328,29 @@ const LoginScreen = ({ navigation }) => {
                             }
                         />
                     )}
+                    <View style={styles.legalLinks}>
+                        <TouchableOpacity
+                            style={styles.legalLinkButton}
+                            accessibilityRole="link"
+                            onPress={openPrivacyPolicy}
+                            activeOpacity={0.7}
+                        >
+                            <AppText style={styles.legalLinkText}>
+                                Privacy Policy
+                            </AppText>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                            style={styles.legalLinkButton}
+                            accessibilityRole="link"
+                            onPress={openAccountDeletionPage}
+                            activeOpacity={0.7}
+                        >
+                            <AppText style={styles.legalLinkText}>
+                                Account Deletion
+                            </AppText>
+                        </TouchableOpacity>
+                    </View>
                 </ScrollView>
             </KeyboardAvoidingView>
         </AppSafeView>
@@ -380,5 +405,26 @@ const styles = StyleSheet.create({
     orSeparator: {
         marginVertical: vs(18),
         color: AppColors.medGray,
+    },
+    legalLinks: {
+        width: '100%',
+        alignItems: 'center',
+        marginTop: vs(10),
+        paddingBottom: vs(10),
+        borderTopWidth: StyleSheet.hairlineWidth,
+        borderTopColor: AppColors.border,
+    },
+
+    legalLinkButton: {
+        minHeight: 30,
+        justifyContent: 'center',
+        alignItems: 'center',
+        paddingHorizontal: s(7),
+    },
+
+    legalLinkText: {
+        color: AppColors.second,
+        fontSize: s(12),
+        textDecorationLine: 'underline',
     },
 });

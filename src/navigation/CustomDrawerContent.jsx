@@ -25,6 +25,7 @@ import {authApi} from "../api";
 import { AppColors } from '../styles/colors';
 import { IMAGES } from '../constants/image-paths';
 import { sharedPaddingHorizontal } from '../styles/sharedStyles';
+import {openPrivacyPolicy,} from '../services/publicWebsiteLinks';
 
 function DrawerMenuItem({
                             label,
@@ -199,6 +200,20 @@ export default function CustomDrawerContent(props) {
 
                 <View style={styles.footer}>
                     <View style={styles.line} />
+                    <TouchableOpacity
+                        style={styles.menuItem}
+                        accessibilityRole="link"
+                        onPress={openPrivacyPolicy}
+                        activeOpacity={0.7}
+                    >
+                        <Feather name="shield" size={s(20)} color={AppColors.second}/>
+                        <AppText
+                            variant="medium"
+                            style={[styles.menuText, { color: AppColors.second },]}
+                        >
+                            Privacy Policy
+                        </AppText>
+                    </TouchableOpacity>
                     <TouchableOpacity
                         style={[styles.menuItem, styles.deleteButton]}
                         accessibilityRole="button"

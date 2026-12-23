@@ -29,6 +29,7 @@ const getLoadError = (requestError) => {
 };
 
 const getLocationPayload = (providerLocation) => {
+    if (providerLocation?.reviewSimulation === true) return {reviewSimulation: true};
     const latitude =
         providerLocation?.coords?.latitude;
 
@@ -163,7 +164,9 @@ const useProviderJobDetails = (jobId) => {
                 setBooking(result);
 
                 showMessage({
-                    message: successMessage,
+                    message: location.reviewSimulation
+                        ? 'Demo action completed. No GPS location was recorded.'
+                        : successMessage,
                     type: 'success',
                 });
 

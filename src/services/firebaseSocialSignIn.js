@@ -14,6 +14,7 @@ import {
     signInWithCredential,
     updateProfile,
 } from '@react-native-firebase/auth';
+import {authApi} from "../api";
 
 /*
 |--------------------------------------------------------------------------
@@ -70,7 +71,27 @@ export async function signInWithGoogleFirebase() {
         credential
     );
 
-    return getIdToken(result.user, true);
+    const firebaseIdToken = await getIdToken(
+        result.user,
+        true
+    );
+
+// Capture Apple authorization for future account deletion.
+    if (response.authorizationCode) {
+        try {
+            await authApi.captureAppleAuthorization({
+                idToken: firebaseIdToken,
+                authorizationCode: response.authorizationCode,
+            });
+        } catch {
+            // Preserve the existing login flow if capture fails.
+            console.warn(
+                'Apple authorization capture unavailable.'
+            );
+        }
+    }
+
+    return firebaseIdToken;
 }
 
 /*
