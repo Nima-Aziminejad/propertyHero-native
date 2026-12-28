@@ -132,6 +132,8 @@ const useProviderJobLocation = (
         setProviderLocation,
     ] = useState(null);
 
+    const reviewSimulation = booking?.release_demo === true && booking?.review_simulation === true;
+
     const workStatus =
         booking?.clock
             ?.provider_work_status
@@ -169,7 +171,7 @@ const useProviderJobLocation = (
             DEFAULT_RESUME_TOLERANCE_METERS
         );
 
-    const jobIsToday =
+    const jobIsToday = reviewSimulation ||
         booking?.schedule?.date ===
         getTodayYMD();
 
@@ -187,7 +189,7 @@ const useProviderJobLocation = (
         WORK_STATUS_PAUSED &&
         booking?.clock?.can_resume === true;
 
-    const shouldWatchProximity =
+    const shouldWatchProximity = !reviewSimulation &&
         (
             shouldWatchForStart ||
             shouldWatchForResume
@@ -307,14 +309,14 @@ const useProviderJobLocation = (
             providerLocation,
         ]);
 
-    const isNearJobForStart =
+    const isNearJobForStart = reviewSimulation ||
         Number.isFinite(
             distanceFromJobMeters
         ) &&
         distanceFromJobMeters <=
         startToleranceMeters;
 
-    const isNearJobForResume =
+    const isNearJobForResume = reviewSimulation ||
         Number.isFinite(
             distanceFromJobMeters
         ) &&
@@ -323,6 +325,7 @@ const useProviderJobLocation = (
 
     const getCurrentProviderLocation =
         useCallback(async () => {
+            if (reviewSimulation) return {reviewSimulation: true};
             setActionLocationLoading(true);
             setLocationError(null);
 
@@ -375,7 +378,7 @@ const useProviderJobLocation = (
             } finally {
                 setActionLocationLoading(false);
             }
-        }, []);
+        }, [reviewSimulation]);
 
     return {
         locationLoading:

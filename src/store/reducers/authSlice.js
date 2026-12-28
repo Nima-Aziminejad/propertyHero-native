@@ -7,7 +7,9 @@ const initialState = {
     abilities: [],
     user: null,
     isLoading: true,
+    appleUserId: null,
 };
+
 
 const authSlice = createSlice({
     name: 'auth',
@@ -17,6 +19,7 @@ const authSlice = createSlice({
             const session = action.payload || {};
 
             state.token = session.token || null;
+            state.appleUserId = session.appleUserId || null;
             state.tokenType =
                 session.tokenType || 'Bearer';
             state.expiresAt =
@@ -51,6 +54,8 @@ const authSlice = createSlice({
             state.expiresAt = null;
             state.abilities = [];
             state.user = null;
+            state.appleUserId = null;
+            state.isLoading = true;
         },
 
         setLoading: (state, action) => {
@@ -70,6 +75,8 @@ export const {
 
 export const selectToken = (state) =>
     state.authSlice.token;
+export const selectAppleUserId = (state) =>
+    state.authSlice.appleUserId;
 
 export const selectTokenType = (state) =>
     state.authSlice.tokenType;

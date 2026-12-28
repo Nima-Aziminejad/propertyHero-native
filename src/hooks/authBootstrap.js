@@ -50,7 +50,7 @@ export const loadStoredAuth =
                 !session?.token ||
                 isExpired(session.expiresAt)
             ) {
-                dispatch(logout());
+                await dispatch(logout());
                 return;
             }
 
@@ -63,7 +63,7 @@ export const loadStoredAuth =
                 error
             );
 
-            dispatch(logout());
+            await dispatch(logout());
         } finally {
             dispatch(setLoading(false));
         }

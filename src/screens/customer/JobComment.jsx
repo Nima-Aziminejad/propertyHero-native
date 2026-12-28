@@ -6,6 +6,9 @@ import React, {
 import {
     ActivityIndicator,
     Image,
+    Keyboard,
+    Platform,
+    ScrollView,
     StyleSheet,
     TextInput,
     TouchableOpacity,
@@ -44,6 +47,7 @@ const JobComment = ({route}) => {
     const providerLabel = provider?.name || (providerIsTeam ? 'your cleaning team' : 'your cleaner');
 
     const handleSubmit = useCallback(async () => {
+        Keyboard.dismiss();
         if (!jobId) {
             setError('Job ID is missing.');
             return;
@@ -90,7 +94,16 @@ const JobComment = ({route}) => {
     }, [jobId,provider, rating, comment, navigation]);
 
     return (
-        <View style={styles.container}>
+        <ScrollView
+            style={styles.scrollView}
+            contentContainerStyle={styles.container}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode={
+                Platform.OS === 'ios' ? 'interactive' : 'on-drag'
+            }
+            automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
+            showsVerticalScrollIndicator={false}
+        >
             <View style={styles.providerCard}>
                 {provider?.photo ? (
                     <Image
@@ -187,15 +200,19 @@ const JobComment = ({route}) => {
                     disabled={submitting}
                 />
             </View>
-        </View>
+        </ScrollView>
     );
 };
 
 export default JobComment;
 
 const styles = StyleSheet.create({
-    container: {
+    scrollView: {
         flex: 1,
+        backgroundColor: AppColors.white,
+    },
+    container: {
+        flexGrow: 1,
         paddingHorizontal: sharedPaddingHorizontal,
         paddingTop: sharedPaddingTop,
         paddingBottom: sharedPaddingBottom,

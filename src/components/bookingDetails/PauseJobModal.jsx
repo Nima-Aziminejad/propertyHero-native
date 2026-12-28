@@ -11,6 +11,7 @@ import {styles} from '../../styles/bookingDetailsStyles';
 
 const PauseJobModal = ({
                            visible,
+                           reviewSimulation = false,
                            loading,
                            onClose,
                            onConfirm,
@@ -49,8 +50,9 @@ const PauseJobModal = ({
                     variant="medium"
                     style={styles.finishModalMessage}
                 >
-                    While this job is paused, you may leave the job location.
-                    You must return close to the property before you can resume.
+                    {reviewSimulation
+                        ? 'This demo job can be resumed without GPS validation.'
+                        : 'While this job is paused, you may leave the job location. You must return close to the property before you can resume.'}
                 </AppText>
 
                 <View style={styles.finishModalActions}>

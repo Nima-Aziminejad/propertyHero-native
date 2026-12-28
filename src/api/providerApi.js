@@ -94,8 +94,8 @@ export const providerApi = {
         return data?.data ?? data;
     },
 
-    startJob: async ({jobId, latitude, longitude, accuracy = null, signal = undefined,}) => {
-        validateProviderLocation({
+    startJob: async ({jobId, latitude, longitude, accuracy = null, reviewSimulation = false, signal = undefined,}) => {
+        if (!reviewSimulation) validateProviderLocation({
             latitude,
             longitude,
             accuracy,
@@ -106,11 +106,9 @@ export const providerApi = {
             {
                 method: 'POST',
 
-                body: JSON.stringify({
-                    latitude,
-                    longitude,
-                    accuracy,
-                }),
+                body: JSON.stringify(reviewSimulation
+                    ? {review_simulation: true}
+                    : {latitude, longitude, accuracy}),
 
                 signal,
             }
@@ -132,8 +130,8 @@ export const providerApi = {
         return data?.data ?? data;
     },
 
-    resumeJob: async ({jobId, latitude, longitude, accuracy, signal = undefined,}) => {
-        validateProviderLocation({
+    resumeJob: async ({jobId, latitude, longitude, accuracy, reviewSimulation = false, signal = undefined,}) => {
+        if (!reviewSimulation) validateProviderLocation({
             latitude,
             longitude,
             accuracy,
@@ -144,11 +142,9 @@ export const providerApi = {
             {
                 method: 'POST',
 
-                body: JSON.stringify({
-                    latitude,
-                    longitude,
-                    accuracy,
-                }),
+                body: JSON.stringify(reviewSimulation
+                    ? {review_simulation: true}
+                    : {latitude, longitude, accuracy}),
 
                 signal,
             }
@@ -157,8 +153,8 @@ export const providerApi = {
         return data?.data ?? data;
     },
 
-    finishJob: async ({jobId, latitude, longitude, accuracy, signal = undefined,}) => {
-        validateProviderLocation({
+    finishJob: async ({jobId, latitude, longitude, accuracy, reviewSimulation = false, signal = undefined,}) => {
+        if (!reviewSimulation) validateProviderLocation({
             latitude,
             longitude,
             accuracy,
@@ -169,11 +165,9 @@ export const providerApi = {
             {
                 method: 'POST',
 
-                body: JSON.stringify({
-                    latitude,
-                    longitude,
-                    accuracy,
-                }),
+                body: JSON.stringify(reviewSimulation
+                    ? {review_simulation: true}
+                    : {latitude, longitude, accuracy}),
 
                 signal,
             }

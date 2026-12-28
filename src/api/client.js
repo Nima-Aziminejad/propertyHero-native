@@ -7,6 +7,42 @@ const API_BASE_URL = (
 
 let authToken = null;
 
+// A review token is stored exactly as returned. Only the isolated reviewer
+// API receives the underlying Sanctum token, never the live API.
+export const REVIEW_TOKEN_PREFIX = 'phreview1:';
+export const isReviewEmail = (email) => [
+    'release-customer@example.invalid',
+    'release-provider@example.invalid',
+].includes(String(email || '').trim().toLowerCase());
+
+const isReviewToken = (token) => typeof token === 'string' && token.startsWith(REVIEW_TOKEN_PREFIX);
+
+const reviewBaseUrl = () => {
+    if (!API_BASE_URL.endsWith('/api/v1')) {
+        throw new Error('Review API base URL is not configured.');
+    }
+    return API_BASE_URL.slice(0, -'/api/v1'.length) + '/review-api/v1';
+};
+
+const publicAuthPath = (path) => path === '/auth/login' ||
+    path === '/auth/firebase' ||
+    path === '/auth/apple/authorization' ||
+    path.startsWith('/auth/apple-email/');
+
+const authorizationContext = (path, customHeaders = {}, reviewLogin = false) => {
+    const publicAuth = publicAuthPath(path);
+    const explicit = customHeaders.Authorization || customHeaders.authorization;
+    const token = publicAuth ? null : (typeof explicit === 'string' && explicit.startsWith('Bearer ')
+        ? explicit.slice(7) : authToken);
+    const review = (path === '/auth/login' && reviewLogin) || isReviewToken(token);
+    const bearer = isReviewToken(token) ? token.slice(REVIEW_TOKEN_PREFIX.length) : token;
+    const headers = {...customHeaders};
+    delete headers.Authorization;
+    delete headers.authorization;
+    if (bearer) headers.Authorization = 'Bearer ' + bearer;
+    return {baseUrl: review ? reviewBaseUrl() : API_BASE_URL, headers};
+};
+
 const normalizeToken = (token) => {
     if (!token) {
         return null;
@@ -66,11 +102,6 @@ const createHeaders = ({
         ...customHeaders,
     };
 
-    if (authToken) {
-        headers.Authorization =
-            `Bearer ${authToken}`;
-    }
-
     return headers;
 };
 
@@ -82,17 +113,18 @@ const executeFetch = async (
     const {
         isMultipart = false,
         headers: customHeaders = {},
+        reviewLogin = false,
         ...fetchOptions
     } = options;
 
+    const context = authorizationContext(path, customHeaders, reviewLogin);
     const headers = createHeaders({
         isMultipart,
         accept,
-        customHeaders,
+        customHeaders: context.headers,
     });
 
-    const url =
-        `${API_BASE_URL}${path}`;
+    const url = `${context.baseUrl}${path}`;
 
     try {
         return await fetch(url, {
@@ -249,10 +281,10 @@ export const request = async (
 };
 
 // React Native Image supports headers for private, authenticated complaint photos.
-export const authorizedImageSource = (path) => ({
-    uri: `${API_BASE_URL}${path}`,
-    headers: authToken ? {Authorization: `Bearer ${authToken}`} : {},
-});
+export const authorizedImageSource = (path) => {
+    const context = authorizationContext(path);
+    return {uri: `${context.baseUrl}${path}`, headers: context.headers};
+};
 
 export const requestBinary = async (
     path,
