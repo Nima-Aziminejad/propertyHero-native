@@ -14,7 +14,16 @@
       "googleServicesFile": "./GoogleService-Info.plist",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
-        "UIDesignRequiresCompatibility": true
+        "UIDesignRequiresCompatibility": true,
+        "CFBundleAllowMixedLocalizations": true,
+        "NSLocationWhenInUseUsageDescription": "Property Hero uses your location when you start, resume or finish a job to validate and record job activity.",
+        "NSCameraUsageDescription": "Property Hero uses your camera to take photos to document cleaning jobs.",
+        "NSPhotoLibraryUsageDescription": "Property Hero allows you to select photos to document cleaning jobs."
+      },
+      "entitlements": {
+        "com.apple.developer.applesignin": [
+          "Default"
+        ]
       }
     },
     "android": {
